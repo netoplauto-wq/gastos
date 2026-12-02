@@ -89,6 +89,9 @@
   .fixa .pagar .linha2 input { font-size: 16px; }
   .fixa .btn.peq { margin-top: 0; }
   h3 { font-size: 15px; margin: 0 0 4px; }
+  .btn-voz { display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none;
+    margin: 0 0 12px; padding: 16px; font-size: 18px; }
+  .btn-voz svg { width: 24px; height: 24px; flex: none; }
 </style>
 </head>
 <body>
@@ -118,6 +121,10 @@
 
     <!-- Cartão -->
     <section id="aba-cartao">
+      <a id="btnVoz" class="btn btn-voz" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos" target="_top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
+        Falar lançamento
+      </a>
       <div class="card">
         <label for="vTexto">Lançamento rápido: fale ou escreva</label>
         <input id="vTexto" placeholder="Ex.: 35 reais na padaria" autocomplete="off" enterkeyhint="send">

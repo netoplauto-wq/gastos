@@ -402,17 +402,30 @@
           ? '<div class="s pago">✓ ' + esc(String(it.nota).split('\n')[0]) + ' · ' + moeda(it.realizado) + '</div>'
           : '<div class="s">venc. ' + esc(it.venc || '-') + ' · previsto ' + moeda(it.previsto) + '</div>';
         return '<div class="fixa"><div class="topo"><span><span class="num">' + (it.numero || '?') + '</span>' + esc(it.nome) + '</span>' +
-          '<button class="btn peq ' + (it.pago ? 'sec' : '') + '" onclick="abrirPagar(' + i + ')">' + (it.pago ? 'Corrigir' : 'Pagar') + '</button></div>' +
+          '<button class="btn peq ' + (it.pago ? 'sec' : '') + '" id="pb' + i + '" data-rotulo="' + (it.pago ? 'Corrigir' : 'Pagar') + '" onclick="abrirPagar(' + i + ')">' + (it.pago ? 'Corrigir' : 'Pagar') + '</button></div>' +
           situacao +
           '<div id="fp' + i + '" class="pagar oculto"><div class="linha2">' +
             '<div><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : it.previsto).replace('R$ ', '') + '"></div>' +
             '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +
-            '<button class="btn" id="fb' + i + '" onclick="pagarFixa(' + i + ')">Confirmar pagamento</button></div>' +
+            '<div class="linha2"><div><button class="btn sec" onclick="fecharPagar(' + i + ')">Cancelar</button></div>' +
+            '<div><button class="btn" id="fb' + i + '" onclick="pagarFixa(' + i + ')">Confirmar</button></div></div></div>' +
           '</div>';
       }).join('');
     }).catch(function (e) { $('fLista').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
-  function abrirPagar(i) { $('fp' + i).classList.toggle('oculto'); }
+  function fecharPagar(i) {
+    var p = $('fp' + i), b = $('pb' + i);
+    if (p) p.classList.add('oculto');
+    if (b) b.textContent = b.getAttribute('data-rotulo');
+  }
+  function abrirPagar(i) {
+    var aberto = !$('fp' + i).classList.contains('oculto');
+    FIXAS.itens.forEach(function (x, j) { fecharPagar(j); });
+    if (aberto) return;
+    $('fp' + i).classList.remove('oculto');
+    $('pb' + i).textContent = 'Fechar';
+    $('fv' + i).focus();
+  }
   function pagarFixa(i) {
     var it = FIXAS.itens[i];
     var d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, valor: numero($('fv' + i).value), data: $('fd' + i).value };
@@ -424,7 +437,7 @@
       carregarFixas();
     }).catch(function (e) {
       mostrar('erro', esc(e.message));
-      $('fb' + i).disabled = false; $('fb' + i).textContent = 'Confirmar pagamento';
+      $('fb' + i).disabled = false; $('fb' + i).textContent = 'Confirmar';
     });
   }
 

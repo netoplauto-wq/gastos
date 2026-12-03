@@ -92,6 +92,7 @@
   .btn-voz { display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none;
     margin: 0 0 12px; padding: 16px; font-size: 18px; }
   .btn-voz svg { width: 24px; height: 24px; flex: none; }
+  .btn-voz.conta { background: var(--verde); }
 </style>
 </head>
 <body>
@@ -158,6 +159,16 @@
 
     <!-- Conta -->
     <section id="aba-conta" class="oculto">
+      <a id="btnVozConta" class="btn btn-voz conta" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos&amp;input=text&amp;text=conta" target="_top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
+        Falar lançamento da conta
+      </a>
+      <div class="card">
+        <label for="vTextoConta">Lançamento rápido na conta: fale ou escreva</label>
+        <input id="vTextoConta" placeholder="Ex.: paguei o condomínio, 1.800" autocomplete="off" enterkeyhint="send">
+        <div class="dica">Vai para a conta corrente. Conta fixa é reconhecida pelo nome ou número; o resto entra como despesa avulsa. "Recebi..." vira receita.</div>
+        <button id="vBtnConta" class="btn" onclick="lancarVozConta()">Lançar na conta</button>
+      </div>
       <div class="mesnav">
         <button onclick="mudarMesFixas(-1)">‹</button>
         <h2 id="fTitulo">…</h2>
@@ -367,6 +378,17 @@
       .then(function () { $('vBtn').disabled = false; $('vBtn').textContent = 'Lançar'; });
   }
   $('vTexto').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lancarVoz(); } });
+  function lancarVozConta() {
+    var t = $('vTextoConta').value.trim();
+    if (!t) return mostrar('erro', 'Fale ou escreva o lançamento. Ex.: paguei o condomínio, 1.800.');
+    $('vBtnConta').disabled = true; $('vBtnConta').textContent = 'Lançando…';
+    chamar('appVozApp', PIN, t, 'conta').then(function (r) {
+      mostrar(r.ok ? 'ok' : 'erro', esc(r.msg), r.ok && /^Lancei/.test(r.msg));
+      if (r.ok) { $('vTextoConta').value = ''; carregarFixas(); }
+    }).catch(function (e) { mostrar('erro', esc(e.message)); })
+      .then(function () { $('vBtnConta').disabled = false; $('vBtnConta').textContent = 'Lançar na conta'; });
+  }
+  $('vTextoConta').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lancarVozConta(); } });
 
   function atualizarHistorico() {
     $('hBtn').disabled = true; $('hBtn').textContent = 'Atualizando… (uns 15 segundos)';

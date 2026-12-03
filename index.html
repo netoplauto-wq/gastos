@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gastos">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#1f4e8c">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#101B25">
 <meta name="robots" content="noindex, nofollow">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" type="image/png" href="icon.png">
@@ -15,41 +15,42 @@
 <title>Gastos da Casa</title>
 <style>
   :root {
-    --bg: #f4f5f7; --card: #ffffff; --txt: #1d2330; --sub: #6b7280; --linha: #e5e7eb;
-    --azul: #1f4e8c; --azul-claro: #e8eef8; --verde: #1e7d45; --verde-claro: #e3f3ea;
-    --amarelo: #8a6100; --amarelo-claro: #fdf2d6; --vermelho: #a32020; --vermelho-claro: #fbe4e4;
-    --etq-auto: #4b5563; --etq-auto-bg: #eef0f3; --etq-aprog: #8a6100; --etq-aprog-bg: #fdf2d6;
-    --etq-prog: #0f5f6e; --etq-prog-bg: #dff2f5; --etq-pago: #1e7d45; --etq-pago-bg: #e3f3ea;
-    --etq-venc: #a32020; --etq-venc-bg: #fbe4e4;
+    color-scheme: dark;
+    --bg: #101B25; --card: #1B2B3A; --txt: #E6ECF1; --sub: #91A9B9; --linha: #26394B; --borda: #31516A;
+    --azul: #9DB9CF; --on-azul: #101B25; --azul-claro: #31516A; --verde: #8fd8a4; --verde-claro: #1d3a2a;
+    --amarelo: #e6b95e; --amarelo-claro: #3a2f17; --vermelho: #f0a0a0; --vermelho-claro: #4a1f24;
+    --etq-auto: #B7C7D3; --etq-auto-bg: #26394B; --etq-aprog: #e6b95e; --etq-aprog-bg: #3a2f17;
+    --etq-prog: #a9d3f0; --etq-prog-bg: #1f3d52; --etq-pago: #8fd8a4; --etq-pago-bg: #1d3a2a;
+    --etq-venc: #f0a0a0; --etq-venc-bg: #4a1f24;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--txt);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; }
-  header { background: var(--azul); color: #fff; padding: 14px 16px 0; position: sticky; top: 0; z-index: 5; }
+  header { background: var(--bg); color: var(--txt); border-bottom: 1px solid var(--linha); padding: 14px 16px 0; position: sticky; top: 0; z-index: 5; }
   header h1 { font-size: 18px; margin: 0 0 10px; font-weight: 600; }
   nav { display: flex; gap: 4px; overflow-x: auto; }
-  nav button { flex: 1; background: transparent; border: 0; color: #c9d6ea; padding: 10px 3px 12px;
+  nav button { flex: 1; background: transparent; border: 0; color: var(--sub); padding: 10px 3px 12px;
     font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
-  nav button.ativo { color: #fff; border-bottom-color: #fff; font-weight: 600; }
+  nav button.ativo { color: var(--txt); border-bottom-color: var(--azul); font-weight: 600; }
   main { padding: 14px 14px 90px; max-width: 560px; margin: 0 auto; }
-  .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px;
-    box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
   label { display: block; font-size: 13px; color: var(--sub); margin: 12px 0 4px; }
   label:first-child { margin-top: 0; }
-  input, select { width: 100%; font-size: 17px; padding: 11px 12px; border: 1px solid var(--linha);
-    border-radius: 9px; background: #fff; color: var(--txt); -webkit-appearance: none; appearance: none; }
+  input, select { width: 100%; font-size: 17px; padding: 11px 12px; border: 1px solid var(--borda);
+    border-radius: 10px; background: var(--bg); color: var(--txt); -webkit-appearance: none; appearance: none; }
   input:focus, select:focus { outline: 2px solid var(--azul-claro); border-color: var(--azul); }
+  input::placeholder { color: #5f7889; }
   .valor { font-size: 26px; font-weight: 600; }
   .linha2 { display: flex; gap: 10px; }
   .linha2 > div { flex: 1; }
   .dica { font-size: 13px; color: var(--sub); margin-top: 5px; min-height: 18px; }
-  .seg { display: flex; background: var(--azul-claro); border-radius: 9px; padding: 3px; }
-  .seg button { flex: 1; border: 0; background: transparent; padding: 9px; border-radius: 7px; font-size: 15px; color: var(--azul); }
-  .seg button.ativo { background: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .seg { display: flex; background: var(--bg); border-radius: 9px; padding: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 9px; border-radius: 7px; font-size: 15px; color: var(--sub); }
+  .seg button.ativo { background: var(--azul-claro); color: var(--txt); font-weight: 600; }
   .btn { width: 100%; border: 0; border-radius: 10px; padding: 14px; font-size: 17px; font-weight: 600;
-    background: var(--azul); color: #fff; margin-top: 16px; }
+    background: var(--azul); color: var(--on-azul); margin-top: 16px; }
   .btn:disabled { opacity: .5; }
-  .btn.sec { background: var(--azul-claro); color: var(--azul); }
+  .btn.sec { background: var(--azul-claro); color: var(--txt); }
   .btn.peq { padding: 9px 12px; font-size: 14px; width: auto; margin-top: 8px; }
   .aviso { border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; font-size: 15px; line-height: 1.35; }
   .aviso.ok { background: var(--verde-claro); color: var(--verde); }
@@ -63,7 +64,7 @@
   .cat .topo span:last-child { color: var(--sub); font-size: 14px; }
   .barra { height: 7px; background: var(--linha); border-radius: 4px; margin-top: 6px; overflow: hidden; }
   .barra div { height: 100%; background: var(--verde); }
-  .barra div.alto { background: #d39b12; }
+  .barra div.alto { background: var(--amarelo); }
   .barra div.estouro { background: var(--vermelho); }
   .mesnav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   .mesnav button { border: 0; background: var(--card); width: 42px; height: 42px; border-radius: 21px; font-size: 20px; color: var(--azul); }
@@ -86,7 +87,7 @@
   .fixa .s { font-size: 13px; color: var(--sub); margin-top: 3px; }
   .fixa .s.pago { color: var(--verde); }
   .fixa .s.vencida, .venc-atraso { color: var(--vermelho); font-weight: 600; }
-  .num { display: inline-block; min-width: 28px; text-align: center; background: var(--azul-claro); color: var(--azul);
+  .num { display: inline-block; min-width: 28px; text-align: center; background: var(--azul-claro); color: #D0D8DE;
     border-radius: 6px; padding: 2px 6px; font-weight: 700; font-size: 14px; margin-right: 6px; }
   .fixa .pagar { margin-top: 8px; }
   .fixa .pagar .linha2 input { font-size: 16px; }
@@ -102,8 +103,8 @@
   .btn-voz { display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none;
     margin: 0 0 12px; padding: 16px; font-size: 18px; }
   .btn-voz svg { width: 24px; height: 24px; flex: none; }
-  .btn-voz.conta { background: var(--verde); }
-  .btn-voz.ouvindo { background: var(--vermelho); animation: pulsar 1.2s ease-in-out infinite; }
+  .btn-voz.conta { background: var(--azul); color: var(--on-azul); }
+  .btn-voz.ouvindo { background: #8c3a42; color: #fff; animation: pulsar 1.2s ease-in-out infinite; }
   @keyframes pulsar { 50% { opacity: .75; } }
 </style>
 </head>

@@ -166,7 +166,7 @@
       <div class="card">
         <label for="vTextoConta">Lançamento rápido na conta: fale ou escreva</label>
         <input id="vTextoConta" placeholder="Ex.: paguei o condomínio, 1.800" autocomplete="off" enterkeyhint="send">
-        <div class="dica">Vai para a conta corrente. Conta fixa é reconhecida pelo nome ou número; o resto entra como despesa avulsa. "Recebi..." vira receita.</div>
+        <div class="dica">Vai para a conta corrente. Conta fixa é reconhecida pelo nome ou número; o resto entra em Despesas Extras (pode dizer "extra" ou "excepcional"). "Recebi..." vira receita.</div>
         <button id="vBtnConta" class="btn" onclick="lancarVozConta()">Lançar na conta</button>
       </div>
       <div class="mesnav">
@@ -180,11 +180,15 @@
         <div id="fLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
+        <h3>Despesas extras</h3>
+        <div id="extLista"><div class="vazio">Carregando…</div></div>
+      </div>
+      <div class="card">
         <h3>Receitas</h3>
         <div id="recLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
-        <h3>Despesa avulsa ou receita</h3>
+        <h3>Lançar despesa extra ou receita</h3>
         <div class="seg" id="tTipo">
           <button data-tipo="despesa" class="ativo">Despesa</button>
           <button data-tipo="receita">Receita</button>
@@ -448,8 +452,19 @@
       if (r.erro) {
         $('fLista').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>';
         $('recLista').innerHTML = '';
+        $('extLista').innerHTML = '';
         return;
       }
+      var ext = r.extras || [];
+      var extReal = ext.reduce(function (s, x) { return s + x.real; }, 0);
+      $('extLista').innerHTML = ext.length
+        ? ext.map(function (x) {
+            return '<div class="tot"><span>' + esc(x.nome) +
+              (x.venc ? '<span class="dica" style="display:block;margin:2px 0 0">dia ' + esc(x.venc) + '</span>' : '') +
+              '</span><span>' + moeda(x.real) + '</span></div>';
+          }).join('') +
+          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(extReal) + '</b></span></div>'
+        : '<div class="vazio">Nenhuma despesa extra neste mês.</div>';
       var rec = r.receitas || [];
       var recReal = rec.reduce(function (s, x) { return s + x.real; }, 0);
       var recPrev = rec.reduce(function (s, x) { return s + x.prev; }, 0);
@@ -629,7 +644,7 @@
           return '<div class="card pend"><div class="t">Voz: "' + esc(p.texto) + '"' + (p.valor ? ' · ' + moeda(p.valor) : '') + '</div>' +
             '<div class="s">' + esc(p.data) + ' · ' + esc(p.motivo) + '</div>' + op +
             '<button class="btn peq" onclick="resolverFixa(' + i + ',\'pagar\')">Pagar esta conta</button> ' +
-            '<button class="btn peq sec" onclick="resolverFixa(' + i + ',\'avulsa\')">Lançar como avulsa</button> ' +
+            '<button class="btn peq sec" onclick="resolverFixa(' + i + ',\'avulsa\')">Lançar em despesas extras</button> ' +
             '<button class="btn peq sec" onclick="resolverFixa(' + i + ',\'descartar\')">Descartar</button></div>';
         }
         var sel = '<select id="pc' + i + '"><option value="">Categoria…</option>' +

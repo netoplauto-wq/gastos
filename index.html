@@ -763,35 +763,45 @@
           (c.prev > 0 ? ' de ' + moeda(c.prev) : '') + '</span></div>' +
           '<div class="barra"><div class="' + cls + '" style="width:' + Math.min(100, Math.round(p * 100)) + '%"></div></div></div>';
       }).join('');
-      var pct = '';
-      if (r.pct != null) {
-        var cor = r.pct >= 0.30 ? 'vermelho' : (r.pct >= 0.20 ? 'amarelo' : 'verde');
-        pct = '<div class="tot"><span>Parcelas da casa ' + (r.parcelas != null ? '(' + moeda(r.parcelas) + ')' : '') +
-          '</span><span class="pct ' + cor + '">' + (r.pct * 100).toFixed(1).replace('.', ',') + '%</span></div>';
-      }
-      // Despesas reembolsáveis ficam fora do previsto e do gasto (voltam como receita na conta).
+      // Despesas reembolsáveis e excepcionais ficam fora do orçamento do dia a dia.
       var reemb = r.categorias.filter(function (c) { return /reembols/i.test(c.nome); });
       var casa = r.categorias.filter(function (c) { return !/reembols/i.test(c.nome); });
       var totReemb = reemb.reduce(function (s, c) { return s + c.atual; }, 0);
       var totPrev = casa.reduce(function (s, c) { return s + c.prev; }, 0);
       var totGasto = casa.reduce(function (s, c) { return s + c.atual; }, 0);
-      var sobra = totPrev - totGasto;
+      var exc = Number(r.excepcionais) || 0;
+      var faturaCasa = totGasto + exc;
+      var total = r.fatura != null ? r.fatura : faturaCasa + totReemb;
+      var saldo = totPrev - totGasto;
+      var uso = totPrev > 0 ? totGasto / totPrev : (totGasto > 0 ? 2 : 0);
+      var clsUso = uso > 1 ? 'estouro' : (uso > 0.85 ? 'alto' : '');
+      var linha = function (rot, val, extra) {
+        return '<div class="tot"' + (extra || '') + '><span>' + rot + '</span><span>' + moeda(val) + '</span></div>';
+      };
+      var sep = ' style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px;font-weight:600"';
+      var mais = '<span style="color:var(--sub)">+ </span>';
+      var igual = '= ';
+      var pct = '';
+      if (r.pct != null) {
+        pct = '<div class="dica" style="border-top:1px solid var(--linha);margin-top:12px;padding-top:8px">Parcelas já comprometem ' +
+          (r.pct * 100).toFixed(1).replace('.', ',') + '% do previsto' + (r.parcelas != null ? ' (' + moeda(r.parcelas) + ')' : '') + '</div>';
+      }
       $('rConteudo').innerHTML =
         '<div class="card">' +
-          '<div class="tot"><span>Previsto</span><span>' + moeda(totPrev) + '</span></div>' +
-          '<div class="tot"><span>Gasto até agora</span><span>' + moeda(totGasto) + '</span></div>' +
-          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo</b>' +
-            '<span class="dica" style="display:block;margin:2px 0 0">previsto − gasto (sem excepcionais e reembolsáveis)</span></span>' +
-            '<span' + (sobra < 0 ? ' style="color:var(--vermelho)"' : ' style="color:var(--verde)"') + '><b>' + moeda(sobra) + '</b></span></div>' +
+          '<div class="dica" style="margin:0">' + (saldo < 0 ? 'Dia a dia: acima do orçamento' : 'Dia a dia: saldo do orçamento') + '</div>' +
+          '<div style="font-size:30px;font-weight:600;margin:4px 0 10px;color:' + (saldo < 0 ? 'var(--vermelho)' : 'var(--verde)') + '">' + moeda(Math.abs(saldo)) + '</div>' +
+          '<div class="barra" style="height:8px"><div class="' + clsUso + '" style="width:' + Math.min(100, Math.round(uso * 100)) + '%"></div></div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:8px">' +
+            '<span>Gasto ' + moeda(totGasto) + '</span><span>de ' + moeda(totPrev) + '</span></div>' +
+          pct +
         '</div>' +
         '<div class="card">' +
-          (r.normais != null ? '<div class="tot"><span>Gastos normais</span><b>' + moeda(r.normais) + '</b></div>' : '') +
-          '<div class="tot"><span>Excepcionais</span><b>' + moeda(r.excepcionais) + '</b></div>' +
-          (r.fatura != null ? '<div class="tot"><span>Total da fatura</span><b>' + moeda(r.fatura) + '</b></div>' +
-            '<div class="tot"><span>Despesas Reembolsáveis</span><b>' + moeda(totReemb) + '</b></div>' +
-            '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Fatura Casa</b>' +
-              '<span class="dica" style="display:block;margin:2px 0 0">total − reembolsáveis</span></span><b>' + moeda(r.fatura - totReemb) + '</b></div>' : '') +
-          pct +
+          '<div class="dica" style="margin:0 0 6px">Como a fatura se forma</div>' +
+          linha('Gastos do dia a dia', totGasto) +
+          linha(mais + 'Excepcionais', exc) +
+          linha(igual + 'Fatura da casa', faturaCasa, sep) +
+          linha(mais + 'Reembolsáveis <span style="font-size:12px;color:var(--sub)">(voltam dia 28)</span>', totReemb) +
+          linha(igual + 'Total a pagar', total, sep.replace('font-weight:600', 'font-weight:600;font-size:17px')) +
         '</div><div class="card">' + cats + '</div>';
     }).catch(function (e) { $('rConteudo').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }

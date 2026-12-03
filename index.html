@@ -93,6 +93,8 @@
     margin: 0 0 12px; padding: 16px; font-size: 18px; }
   .btn-voz svg { width: 24px; height: 24px; flex: none; }
   .btn-voz.conta { background: var(--verde); }
+  .btn-voz.ouvindo { background: var(--vermelho); animation: pulsar 1.2s ease-in-out infinite; }
+  @keyframes pulsar { 50% { opacity: .75; } }
 </style>
 </head>
 <body>
@@ -123,10 +125,10 @@
 
     <!-- Lançar -->
     <section id="aba-lancar">
-      <a id="btnVoz" class="btn btn-voz conta" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos&amp;input=text&amp;text=conta" target="_top">
+      <button id="btnVoz" type="button" class="btn btn-voz conta" onclick="falar()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
-        Falar lançamento
-      </a>
+        <span id="btnVozTxt">Falar lançamento</span>
+      </button>
       <div class="card">
         <label for="vTexto">Lançamento rápido: fale ou escreva</label>
         <input id="vTexto" placeholder="Ex.: 35 reais na padaria" autocomplete="off" enterkeyhint="send">
@@ -403,6 +405,46 @@
       .then(function () { $('vBtn').disabled = false; $('vBtn').textContent = 'Lançar'; });
   }
   $('vTexto').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lancarVoz(); } });
+
+  /* ---------- Falar dentro do app (sem abrir o Atalhos) ---------- */
+  var REC = null;
+  function falar() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return ditarNoTeclado('');
+    if (REC) { REC.stop(); return; }
+    var r = new SR(), erro = '';
+    REC = r;
+    r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    $('vTexto').value = '';
+    $('btnVoz').classList.add('ouvindo'); $('btnVozTxt').textContent = 'Ouvindo… toque para parar';
+    mostrar('ok', 'Pode falar. Ex.: "35 reais na padaria".');
+    r.onresult = function (e) {
+      var t = '';
+      for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
+      $('vTexto').value = t;
+    };
+    r.onerror = function (e) { erro = e.error || 'erro'; };
+    r.onend = function () {
+      REC = null;
+      $('btnVoz').classList.remove('ouvindo'); $('btnVozTxt').textContent = 'Falar lançamento';
+      var t = $('vTexto').value.trim();
+      if (erro === 'not-allowed' || erro === 'service-not-allowed') return ditarNoTeclado('O microfone não foi liberado para o app. ');
+      if (!t) {
+        if (erro && erro !== 'no-speech' && erro !== 'aborted') return ditarNoTeclado('');
+        return mostrar('erro', 'Não ouvi nada. Toque em "Falar lançamento" e fale de novo.');
+      }
+      lancarVoz();
+    };
+    try { r.start(); } catch (e) {
+      REC = null;
+      $('btnVoz').classList.remove('ouvindo'); $('btnVozTxt').textContent = 'Falar lançamento';
+      ditarNoTeclado('');
+    }
+  }
+  function ditarNoTeclado(prefixo) {
+    $('vTexto').focus();
+    mostrar('erro', prefixo + 'Use o microfone do teclado: toque nele, fale o lançamento e depois em Lançar.');
+  }
 
   /* ---------- Formulário: conta ou cartão ---------- */
   function escolherMeio(meio) {

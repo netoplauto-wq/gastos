@@ -180,6 +180,10 @@
         <div id="fLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
+        <h3>Receitas</h3>
+        <div id="recLista"><div class="vazio">Carregando…</div></div>
+      </div>
+      <div class="card">
         <h3>Despesa avulsa ou receita</h3>
         <div class="seg" id="tTipo">
           <button data-tipo="despesa" class="ativo">Despesa</button>
@@ -441,7 +445,23 @@
     chamar('appFixas', PIN, deslocFixas).then(function (r) {
       FIXAS = r;
       $('fTitulo').textContent = r.titulo;
-      if (r.erro) { $('fLista').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
+      if (r.erro) {
+        $('fLista').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>';
+        $('recLista').innerHTML = '';
+        return;
+      }
+      var rec = r.receitas || [];
+      var recReal = rec.reduce(function (s, x) { return s + x.real; }, 0);
+      var recPrev = rec.reduce(function (s, x) { return s + x.prev; }, 0);
+      $('recLista').innerHTML = rec.length
+        ? rec.map(function (x) {
+            return '<div class="tot"><span>' + esc(x.nome) +
+              (x.venc ? '<span class="dica" style="display:block;margin:2px 0 0">dia ' + esc(x.venc) + '</span>' : '') + '</span><span>' + moeda(x.real) +
+              '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(x.prev) + '</span></span></div>';
+          }).join('') +
+          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(recReal) + '</b>' +
+          '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(recPrev) + '</span></span></div>'
+        : '<div class="vazio">Nenhuma receita neste mês.</div>';
       if (!r.itens.length) { $('fLista').innerHTML = '<div class="vazio">Nenhuma conta fixa neste mês.</div>'; return; }
       $('fLista').innerHTML = ordemVencimento(r.itens).map(function (i) {
         var it = r.itens[i];
@@ -524,7 +544,10 @@
     chamar('appResumoConta', PIN, deslocConta).then(function (r) {
       $('rTitulo').textContent = r.titulo;
       if (r.erro) { $('rConteudo').innerHTML = '<div class="card vazio">' + esc(r.erro) + '</div>'; return; }
-      var saldoCor = r.saldo && r.saldo.real < 0 ? ' style="color:var(--vermelho)"' : '';
+      var saldo = r.receitas && r.despesas
+        ? { real: r.receitas.real - r.despesas.real, prev: r.receitas.prev - r.despesas.prev }
+        : r.saldo;
+      var saldoCor = saldo && saldo.real < 0 ? ' style="color:var(--vermelho)"' : '';
       var secoes = r.secoes.map(function (c) {
         var p = c.prev > 0 ? c.real / c.prev : (c.real > 0 ? 2 : 0);
         var cls = p > 1.001 ? 'estouro' : '';
@@ -542,8 +565,8 @@
       $('rConteudo').innerHTML =
         '<div class="card">' +
           linhaTot('Receitas', r.receitas) + linhaTot('Despesas', r.despesas) +
-          (r.saldo ? '<div class="tot"><span><b>Saldo</b></span><span' + saldoCor + '><b>' + moeda(r.saldo.real) + '</b>' +
-            '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(r.saldo.prev) + '</span></span></div>' : '') +
+          (saldo ? '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo</b><span class="dica" style="display:block;margin:2px 0 0">receitas − despesas</span></span><span' + saldoCor + '><b>' + moeda(saldo.real) + '</b>' +
+            '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(saldo.prev) + '</span></span></div>' : '') +
           '<div class="dica">Valores da aba "Orçam." do mês. Nas contas fixas, a planilha já traz o previsto como realizado até você lançar o valor pago.</div>' +
         '</div>' +
         '<div class="card">' + secoes + '</div>' +
@@ -572,7 +595,17 @@
         pct = '<div class="tot"><span>Parcelas da casa ' + (r.parcelas != null ? '(' + moeda(r.parcelas) + ')' : '') +
           '</span><span class="pct ' + cor + '">' + (r.pct * 100).toFixed(1).replace('.', ',') + '%</span></div>';
       }
+      var totPrev = r.categorias.reduce(function (s, c) { return s + c.prev; }, 0);
+      var totGasto = r.categorias.reduce(function (s, c) { return s + c.atual; }, 0);
+      var sobra = totPrev - totGasto;
       $('rConteudo').innerHTML =
+        '<div class="card">' +
+          '<div class="tot"><span>Previsto</span><span>' + moeda(totPrev) + '</span></div>' +
+          '<div class="tot"><span>Gasto até agora</span><span>' + moeda(totGasto) + '</span></div>' +
+          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo para gastar</b>' +
+            '<span class="dica" style="display:block;margin:2px 0 0">previsto − gasto (sem excepcionais)</span></span>' +
+            '<span' + (sobra < 0 ? ' style="color:var(--vermelho)"' : ' style="color:var(--verde)"') + '><b>' + moeda(sobra) + '</b></span></div>' +
+        '</div>' +
         '<div class="card">' +
           (r.normais != null ? '<div class="tot"><span>Gastos normais</span><b>' + moeda(r.normais) + '</b></div>' : '') +
           '<div class="tot"><span>Excepcionais</span><b>' + moeda(r.excepcionais) + '</b></div>' +

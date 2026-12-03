@@ -18,6 +18,9 @@
     --bg: #f4f5f7; --card: #ffffff; --txt: #1d2330; --sub: #6b7280; --linha: #e5e7eb;
     --azul: #1f4e8c; --azul-claro: #e8eef8; --verde: #1e7d45; --verde-claro: #e3f3ea;
     --amarelo: #8a6100; --amarelo-claro: #fdf2d6; --vermelho: #a32020; --vermelho-claro: #fbe4e4;
+    --etq-auto: #4b5563; --etq-auto-bg: #eef0f3; --etq-aprog: #8a6100; --etq-aprog-bg: #fdf2d6;
+    --etq-prog: #0f5f6e; --etq-prog-bg: #dff2f5; --etq-pago: #1e7d45; --etq-pago-bg: #e3f3ea;
+    --etq-venc: #a32020; --etq-venc-bg: #fbe4e4;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--txt);
@@ -88,6 +91,13 @@
   .fixa .pagar { margin-top: 8px; }
   .fixa .pagar .linha2 input { font-size: 16px; }
   .fixa .btn.peq { margin-top: 0; }
+  .fixa .botoes { display: flex; gap: 6px; flex: none; }
+  .etq { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px; margin-top: 5px; white-space: nowrap; }
+  .etq.auto { background: var(--etq-auto-bg); color: var(--etq-auto); }
+  .etq.aprog { background: var(--etq-aprog-bg); color: var(--etq-aprog); }
+  .etq.prog { background: var(--etq-prog-bg); color: var(--etq-prog); }
+  .etq.pago { background: var(--etq-pago-bg); color: var(--etq-pago); }
+  .etq.venc { background: var(--etq-venc-bg); color: var(--etq-venc); }
   h3 { font-size: 15px; margin: 0 0 4px; }
   .btn-voz { display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none;
     margin: 0 0 12px; padding: 16px; font-size: 18px; }
@@ -545,36 +555,79 @@
       $('fLista').innerHTML = ordemVencimento(r.itens).map(function (i) {
         var it = r.itens[i];
         var ref = it.ligada ? it.realizado : it.previsto;
-        var qual = it.ligada ? 'fatura atual ' + moeda(it.realizado) + ' · orçado ' + moeda(it.previsto) : 'previsto ' + moeda(it.previsto);
-        var situacao = it.pago
-          ? '<div class="s pago">✓ ' + esc(String(it.nota).split('\n')[0]) + ' · ' + moeda(it.realizado) + '</div>'
-          : estaVencida(it, deslocFixas)
-            ? '<div class="s vencida">Vencida dia ' + esc(it.venc) + ' · ' + qual + '</div>'
-            : '<div class="s">venc. ' + esc(it.venc || '-') + ' · ' + qual + '</div>';
+        var qual = it.pago ? 'pago ' + moeda(it.realizado)
+          : it.ligada ? 'fatura atual ' + moeda(it.realizado) + ' · orçado ' + moeda(it.previsto) : 'previsto ' + moeda(it.previsto);
+        var manual = it.secao === 'manual' && !it.pago;
+        var botoes = it.pago
+          ? '<button class="btn peq sec" id="pb' + i + '" data-rotulo="Corrigir" onclick="abrirPagar(' + i + ',\'pagar\')">Corrigir</button>'
+          : (manual ? '<button class="btn peq sec" id="pp' + i + '" data-rotulo="' + (it.programado ? 'Alterar' : 'Programar') + '" onclick="abrirPagar(' + i + ',\'programar\')">' + (it.programado ? 'Alterar' : 'Programar') + '</button>' : '') +
+            '<button class="btn peq" id="pb' + i + '" data-rotulo="Pagar" onclick="abrirPagar(' + i + ',\'pagar\')">Pagar</button>';
         return '<div class="fixa"><div class="topo"><span>' + (it.numero ? '<span class="num">' + it.numero + '</span>' : '') + esc(it.nome) + '</span>' +
-          '<button class="btn peq ' + (it.pago ? 'sec' : '') + '" id="pb' + i + '" data-rotulo="' + (it.pago ? 'Corrigir' : 'Pagar') + '" onclick="abrirPagar(' + i + ')">' + (it.pago ? 'Corrigir' : 'Pagar') + '</button></div>' +
-          situacao +
-          '<div id="fp' + i + '" class="pagar oculto"><div class="linha2">' +
-            '<div><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
+          '<span class="botoes">' + botoes + '</span></div>' +
+          etiqueta(it) + '<div class="s">' + qual + '</div>' +
+          '<div id="fp' + i + '" class="pagar oculto">' +
+            '<div class="linha2"><div id="fvc' + i + '"><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
             '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +
             '<div class="linha2"><div><button class="btn sec" onclick="fecharPagar(' + i + ')">Cancelar</button></div>' +
-            '<div><button class="btn" id="fb' + i + '" onclick="pagarFixa(' + i + ')">Confirmar</button></div></div></div>' +
+            '<div><button class="btn" id="fb' + i + '" onclick="confirmarFixa(' + i + ')">Confirmar</button></div></div></div>' +
           '</div>';
       }).join('');
     }).catch(function (e) { $('fLista').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
-  function fecharPagar(i) {
-    var p = $('fp' + i), b = $('pb' + i);
-    if (p) p.classList.add('oculto');
-    if (b) b.textContent = b.getAttribute('data-rotulo');
+  // dd/mm do vencimento no mês mostrado
+  function dataVenc(it) {
+    var dia = parseInt(it.venc, 10);
+    return dia ? ('0' + dia).slice(-2) + '/' + ('0' + (FIXAS.mes + 1)).slice(-2) : '';
   }
-  function abrirPagar(i) {
-    var aberto = !$('fp' + i).classList.contains('oculto');
+  function etiqueta(it) {
+    var v = dataVenc(it);
+    if (it.pago) return '<span class="etq pago">✓ Pago em ' + esc(String(it.pagoEm || '').slice(0, 5)) + '</span>';
+    if (it.secao === 'auto') return '<span class="etq auto">Débito automático' + (v ? ' · ' + v : '') + '</span>';
+    if (it.programado) return '<span class="etq prog">Programado p/ ' + esc(it.programado.slice(0, 5)) + '</span>';
+    if (estaVencida(it, deslocFixas)) return '<span class="etq venc">Vencida em ' + v + ' · a programar</span>';
+    return '<span class="etq aprog">A programar' + (v ? ' · vence ' + v : '') + '</span>';
+  }
+  var MODO_FIXA = {};
+  function fecharPagar(i) {
+    var p = $('fp' + i);
+    if (p) p.classList.add('oculto');
+    ['pb', 'pp'].forEach(function (k) { var b = $(k + i); if (b) b.textContent = b.getAttribute('data-rotulo'); });
+  }
+  function abrirPagar(i, modo) {
+    var aberto = !$('fp' + i).classList.contains('oculto') && MODO_FIXA[i] === modo;
     FIXAS.itens.forEach(function (x, j) { fecharPagar(j); });
     if (aberto) return;
+    var it = FIXAS.itens[i];
+    MODO_FIXA[i] = modo;
     $('fp' + i).classList.remove('oculto');
-    $('pb' + i).textContent = 'Fechar';
-    $('fv' + i).focus();
+    $('fvc' + i).classList.toggle('oculto', modo === 'programar');
+    if (modo === 'programar') {
+      var v = dataVenc(it), base = it.programado || (v ? v + '/' + FIXAS.ano : '');
+      var m = base.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      $('fd' + i).value = m ? m[3] + '-' + m[2] + '-' + m[1] : HOJE;
+    } else {
+      $('fd' + i).value = HOJE;
+    }
+    $(modo === 'programar' ? 'pp' + i : 'pb' + i).textContent = 'Fechar';
+    if (modo === 'pagar') $('fv' + i).focus();
+  }
+  function confirmarFixa(i) {
+    if (MODO_FIXA[i] === 'programar') return programarFixa(i);
+    pagarFixa(i);
+  }
+  function programarFixa(i) {
+    var it = FIXAS.itens[i];
+    var d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, data: $('fd' + i).value };
+    if (!it.numero) return mostrar('erro', 'Essa despesa ainda não tem número. Me avise para eu numerar.');
+    if (!d.data) return mostrar('erro', 'Informe a data programada.');
+    $('fb' + i).disabled = true; $('fb' + i).textContent = 'Salvando…';
+    chamar('appProgramarFixa', PIN, d).then(function (r) {
+      mostrar('ok', esc(r.texto), true);
+      carregarFixas();
+    }).catch(function (e) {
+      mostrar('erro', esc(e.message));
+      $('fb' + i).disabled = false; $('fb' + i).textContent = 'Confirmar';
+    });
   }
   function pagarFixa(i) {
     var it = FIXAS.itens[i];
@@ -641,7 +694,9 @@
         ? ordemVencimento(r.aPagar).map(function (i) {
             var x = r.aPagar[i], atraso = estaVencida(x, deslocConta);
             return '<div class="tot"><span>' + (x.numero ? '<span class="num">' + x.numero + '</span>' : '') + esc(x.nome) +
-              (x.venc ? '<span class="dica' + (atraso ? ' venc-atraso' : '') + '" style="display:block;margin:2px 0 0">' + (atraso ? 'Vencida dia ' : 'venc. ') + esc(x.venc) + '</span>' : '') + '</span><span>' + moeda(x.previsto) + '</span></div>';
+              (x.venc ? '<span class="dica' + (atraso && !x.programado && x.secao !== 'auto' ? ' venc-atraso' : '') + '" style="display:block;margin:2px 0 0">' +
+                (x.secao === 'auto' ? 'débito automático · dia ' + esc(x.venc) : x.programado ? 'programado p/ ' + esc(x.programado.slice(0, 5)) : (atraso ? 'Vencida dia ' : 'a programar · venc. ') + esc(x.venc)) +
+                '</span>' : '') + '</span><span>' + moeda(x.previsto) + '</span></div>';
           }).join('')
         : '<div class="vazio" style="padding:8px 0">Todas as despesas programadas estão marcadas como pagas.</div>';
       $('rConteudo').innerHTML =

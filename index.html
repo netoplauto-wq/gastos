@@ -774,26 +774,55 @@
       var total = r.fatura != null ? r.fatura : faturaCasa + totReemb;
       var saldo = totPrev - totGasto;
       var uso = totPrev > 0 ? totGasto / totPrev : (totGasto > 0 ? 2 : 0);
-      var clsUso = uso > 1 ? 'estouro' : (uso > 0.85 ? 'alto' : '');
       var linha = function (rot, val, extra) {
         return '<div class="tot"' + (extra || '') + '><span>' + rot + '</span><span>' + moeda(val) + '</span></div>';
       };
       var sep = ' style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px;font-weight:600"';
       var mais = '<span style="color:var(--sub)">+ </span>';
       var igual = '= ';
-      var pct = '';
+      // Ciclo da fatura: vira no dia de fechamento do mês anterior e vira de novo no do mês da fatura.
+      var ciclo = '', ritmo = null;
+      if (r.fechaDia && r.mesNum != null) {
+        var DIA = 864e5, ddmm = function (d) { return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2); };
+        var ini = new Date(r.ano, r.mesNum - 1, r.fechaDia), fim = new Date(r.ano, r.mesNum, r.fechaDia);
+        var h = new Date(); h = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+        var dur = Math.round((fim - ini) / DIA), pass = Math.round((h - ini) / DIA), falta = Math.round((fim - h) / DIA);
+        var sub = 'display:flex;justify-content:space-between;font-size:13px;color:var(--sub);padding:0 0 6px';
+        if (h >= fim) {
+          ritmo = 1;
+          ciclo = '<div class="tot"><span>Ciclo da fatura</span><span>fechada</span></div>' +
+            '<div style="' + sub + '"><span>virou ' + ddmm(ini) + '</span><span>fechou ' + ddmm(fim) + '</span></div>';
+        } else if (h < ini) {
+          ritmo = 0;
+          ciclo = '<div class="tot"><span>Ciclo da fatura</span><span>ainda não começou</span></div>' +
+            '<div style="' + sub + '"><span>começa ' + ddmm(ini) + ', em ' + Math.round((ini - h) / DIA) + ' dias</span><span>vira ' + ddmm(fim) + '</span></div>';
+        } else {
+          ritmo = pass / dur;
+          ciclo = '<div class="tot"><span>Ciclo da fatura</span><span>dia ' + (pass + 1) + ' de ' + dur +
+              ' <span style="color:var(--sub);font-size:13px">(' + Math.round(ritmo * 100) + '%)</span></span></div>' +
+            '<div style="' + sub + '"><span>virou ' + ddmm(ini) + ', há ' + pass + (pass === 1 ? ' dia' : ' dias') + '</span>' +
+              '<span style="color:var(--amarelo)">vira ' + ddmm(fim) + ', em ' + falta + (falta === 1 ? ' dia' : ' dias') + '</span></div>';
+        }
+      }
+      var corUso = uso > 1 ? 'var(--vermelho)' : (ritmo != null && uso > ritmo ? 'var(--amarelo)' : 'var(--verde)');
+      var notaUso = uso > 1 ? 'acima do orçamento' : (ritmo != null && ritmo < 1 ? (uso > ritmo ? 'acima do ritmo' : 'dentro do ritmo') : '');
+      var parc = '';
       if (r.pct != null) {
-        pct = '<div class="dica" style="border-top:1px solid var(--linha);margin-top:12px;padding-top:8px">Parcelas já comprometem ' +
-          (r.pct * 100).toFixed(1).replace('.', ',') + '% do previsto' + (r.parcelas != null ? ' (' + moeda(r.parcelas) + ')' : '') + '</div>';
+        var corP = r.pct >= 0.30 ? 'var(--vermelho)' : (r.pct >= 0.20 ? 'var(--amarelo)' : 'var(--verde)');
+        parc = '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span>Parcelas da casa</span><span>' +
+            (r.parcelas != null ? moeda(r.parcelas) + ' · ' : '') + '<span style="color:' + corP + '">' + (r.pct * 100).toFixed(1).replace('.', ',') + '%</span></span></div>' +
+          '<div class="dica" style="margin:0">Percentual sobre orçamento + excepcionais (' + moeda(totPrev + exc) + '), sem reembolsáveis.</div>';
       }
       $('rConteudo').innerHTML =
         '<div class="card">' +
-          '<div class="dica" style="margin:0">' + (saldo < 0 ? 'Dia a dia: acima do orçamento' : 'Dia a dia: saldo do orçamento') + '</div>' +
-          '<div style="font-size:30px;font-weight:600;margin:4px 0 10px;color:' + (saldo < 0 ? 'var(--vermelho)' : 'var(--verde)') + '">' + moeda(Math.abs(saldo)) + '</div>' +
-          '<div class="barra" style="height:8px"><div class="' + clsUso + '" style="width:' + Math.min(100, Math.round(uso * 100)) + '%"></div></div>' +
-          '<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:8px">' +
-            '<span>Gasto ' + moeda(totGasto) + '</span><span>de ' + moeda(totPrev) + '</span></div>' +
-          pct +
+          '<div class="tot" style="align-items:baseline"><span style="font-size:17px;font-weight:600">' + (saldo < 0 ? 'Acima do orçamento' : 'Saldo do orçamento') + '</span>' +
+            '<span style="font-size:20px;font-weight:600;color:' + (saldo < 0 ? 'var(--vermelho)' : 'var(--verde)') + '">' + moeda(Math.abs(saldo)) + '</span></div>' +
+          '<div class="dica" style="margin:0 0 8px">Orçamento das categorias, sem excepcionais e reembolsáveis.</div>' +
+          '<div class="tot" style="border-top:1px solid var(--linha);padding-top:10px"><span>Gasto / orçamento</span><span>' + moeda(totGasto) + ' / ' + moeda(totPrev) + '</span></div>' +
+          '<div class="tot"><span>Orçamento usado</span><span style="color:' + corUso + '">' + Math.round(uso * 100) + '%' +
+            (notaUso ? ' <span style="color:var(--sub);font-size:13px">' + notaUso + '</span>' : '') + '</span></div>' +
+          ciclo +
+          parc +
         '</div>' +
         '<div class="card">' +
           '<div class="dica" style="margin:0 0 6px">Como a fatura se forma</div>' +

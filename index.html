@@ -122,14 +122,14 @@
 
     <!-- Cartão -->
     <section id="aba-cartao">
-      <a id="btnVoz" class="btn btn-voz" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos" target="_top">
+      <a id="btnVoz" class="btn btn-voz" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos&input=text&text=cartao" target="_top">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
         Falar lançamento
       </a>
       <div class="card">
         <label for="vTexto">Lançamento rápido: fale ou escreva</label>
         <input id="vTexto" placeholder="Ex.: 35 reais na padaria" autocomplete="off" enterkeyhint="send">
-        <div class="dica">Use o microfone do teclado para ditar. Cartão é o padrão; pix, débito ou dinheiro vão para a conta; "recebi..." vira receita.</div>
+        <div class="dica">Use o microfone do teclado para ditar. Nesta aba o cartão é o padrão; pix, débito ou dinheiro vão para a conta; "recebi..." vira receita. Pela Siri ou na aba Conta, o padrão é a conta.</div>
         <button id="vBtn" class="btn" onclick="lancarVoz()">Lançar</button>
       </div>
       <div class="card">
@@ -379,7 +379,7 @@
     var t = $('vTexto').value.trim();
     if (!t) return mostrar('erro', 'Fale ou escreva o lançamento. Ex.: 35 reais na padaria.');
     $('vBtn').disabled = true; $('vBtn').textContent = 'Lançando…';
-    chamar('appVozApp', PIN, t).then(function (r) {
+    chamar('appVozApp', PIN, t, 'cartao').then(function (r) {
       mostrar(r.ok ? 'ok' : 'erro', esc(r.msg), r.ok && /^Lancei/.test(r.msg));
       if (r.ok) $('vTexto').value = '';
     }).catch(function (e) { mostrar('erro', esc(e.message)); })

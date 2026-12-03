@@ -25,8 +25,8 @@
   header { background: var(--azul); color: #fff; padding: 14px 16px 0; position: sticky; top: 0; z-index: 5; }
   header h1 { font-size: 18px; margin: 0 0 10px; font-weight: 600; }
   nav { display: flex; gap: 4px; overflow-x: auto; }
-  nav button { flex: 1; background: transparent; border: 0; color: #c9d6ea; padding: 10px 6px 12px;
-    font-size: 15px; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav button { flex: 1; background: transparent; border: 0; color: #c9d6ea; padding: 10px 3px 12px;
+    font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
   nav button.ativo { color: #fff; border-bottom-color: #fff; font-weight: 600; }
   main { padding: 14px 14px 90px; max-width: 560px; margin: 0 auto; }
   .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px;
@@ -111,8 +111,9 @@
   <header>
     <h1>Gastos da Casa</h1>
     <nav>
-      <button data-aba="cartao" class="ativo">Cartão</button>
+      <button data-aba="lancar" class="ativo">Lançar</button>
       <button data-aba="conta">Conta</button>
+      <button data-aba="cartao">Cartão</button>
       <button data-aba="resumo">Resumo</button>
       <button data-aba="pend">Pendentes</button>
     </nav>
@@ -120,63 +121,68 @@
   <main>
     <div id="msg"></div>
 
-    <!-- Cartão -->
-    <section id="aba-cartao">
-      <a id="btnVoz" class="btn btn-voz" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos&input=text&text=cartao" target="_top">
+    <!-- Lançar -->
+    <section id="aba-lancar">
+      <a id="btnVoz" class="btn btn-voz conta" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos&amp;input=text&amp;text=conta" target="_top">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
         Falar lançamento
       </a>
       <div class="card">
         <label for="vTexto">Lançamento rápido: fale ou escreva</label>
         <input id="vTexto" placeholder="Ex.: 35 reais na padaria" autocomplete="off" enterkeyhint="send">
-        <div class="dica">Use o microfone do teclado para ditar. Nesta aba o cartão é o padrão; pix, débito ou dinheiro vão para a conta; "recebi..." vira receita. Pela Siri ou na aba Conta, o padrão é a conta.</div>
+        <div class="dica">Vai para a conta corrente. Despesa programada é reconhecida pelo nome ou número ("paguei o condomínio", "paguei número 20"); o resto entra em Despesas Extras. Para o cartão, diga "no cartão". "Recebi..." vira receita.</div>
         <button id="vBtn" class="btn" onclick="lancarVoz()">Lançar</button>
       </div>
       <div class="card">
-        <label for="cValor">Valor total</label>
-        <input id="cValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
-        <label for="cNome">Descrição</label>
-        <input id="cNome" placeholder="Ex.: Silvestre, Uber, Drogasil" autocomplete="off">
-        <div id="cDica" class="dica"></div>
-        <div class="linha2">
-          <div>
-            <label for="cData">Data da compra</label>
-            <input id="cData" type="date">
-          </div>
-          <div>
-            <label for="cParc">Parcelas</label>
-            <input id="cParc" type="number" inputmode="numeric" min="1" max="36" value="1">
-          </div>
+        <div class="seg" id="lMeio">
+          <button data-meio="conta" class="ativo">Conta</button>
+          <button data-meio="cartao">Cartão</button>
         </div>
-        <div id="cParcInfo" class="dica"></div>
-        <label for="cCat">Categoria</label>
-        <select id="cCat"></select>
-        <button id="cBtn" class="btn" onclick="lancarCartao()">Lançar no cartão</button>
+        <div id="formConta">
+          <label for="tValor" style="margin-top:12px">Valor</label>
+          <input id="tValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          <label for="tNome">Descrição</label>
+          <input id="tNome" placeholder="Ex.: Padaria Corrientes, PIX Lia" autocomplete="off">
+          <label for="tData">Data</label>
+          <input id="tData" type="date">
+          <div class="dica">Entra em Despesas Extras da aba "Orçam." do mês da data. Para pagar uma despesa programada ou lançar receita, use a aba Conta.</div>
+          <button id="tBtn" class="btn" onclick="lancarConta()">Lançar na conta</button>
+        </div>
+        <div id="formCartao" class="oculto">
+          <div class="dica" style="margin-top:10px">As compras com SMS entram sozinhas. Use o formulário só quando o SMS não chegar.</div>
+          <label for="cValor">Valor total</label>
+          <input id="cValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          <label for="cNome">Descrição</label>
+          <input id="cNome" placeholder="Ex.: Silvestre, Uber, Drogasil" autocomplete="off">
+          <div id="cDica" class="dica"></div>
+          <div class="linha2">
+            <div>
+              <label for="cData">Data da compra</label>
+              <input id="cData" type="date">
+            </div>
+            <div>
+              <label for="cParc">Parcelas</label>
+              <input id="cParc" type="number" inputmode="numeric" min="1" max="36" value="1">
+            </div>
+          </div>
+          <div id="cParcInfo" class="dica"></div>
+          <label for="cCat">Categoria</label>
+          <select id="cCat"></select>
+          <button id="cBtn" class="btn" onclick="lancarCartao()">Lançar no cartão</button>
+        </div>
       </div>
-      <button id="hBtn" class="btn sec" onclick="atualizarHistorico()">Atualizar histórico de lojas</button>
-      <div class="dica">Use depois de corrigir categorias direto na planilha. O app também atualiza sozinho a cada 4 horas.</div>
     </section>
 
     <!-- Conta -->
     <section id="aba-conta" class="oculto">
-      <a id="btnVozConta" class="btn btn-voz conta" href="shortcuts://run-shortcut?name=Lan%C3%A7ar%20Gastos&amp;input=text&amp;text=conta" target="_top">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
-        Falar lançamento da conta
-      </a>
-      <div class="card">
-        <label for="vTextoConta">Lançamento rápido na conta: fale ou escreva</label>
-        <input id="vTextoConta" placeholder="Ex.: paguei o condomínio, 1.800" autocomplete="off" enterkeyhint="send">
-        <div class="dica">Vai para a conta corrente. Conta fixa é reconhecida pelo nome ou número; o resto entra em Despesas Extras (pode dizer "extra" ou "excepcional"). "Recebi..." vira receita.</div>
-        <button id="vBtnConta" class="btn" onclick="lancarVozConta()">Lançar na conta</button>
-      </div>
       <div class="mesnav">
         <button onclick="mudarMesFixas(-1)">‹</button>
         <h2 id="fTitulo">…</h2>
         <button onclick="mudarMesFixas(1)">›</button>
       </div>
       <div class="card">
-        <h3>Contas fixas</h3>
-        <div class="dica" style="margin-top:0">O número também vale por voz: "paguei número 20" ou "paguei o condomínio, 1.800".</div>
+        <h3>Despesas programadas</h3>
+        <div class="dica" style="margin-top:0">Também por voz: "paguei número 20" ou "paguei o condomínio, 1.800".</div>
         <div id="fLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
@@ -186,22 +192,33 @@
       <div class="card">
         <h3>Receitas</h3>
         <div id="recLista"><div class="vazio">Carregando…</div></div>
+        <div style="border-top:1px solid var(--linha);margin-top:8px;padding-top:12px">
+          <label for="recValor">Lançar receita: valor</label>
+          <input id="recValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          <label for="recNome">Descrição</label>
+          <input id="recNome" placeholder="Ex.: Reembolso, Salário" autocomplete="off">
+          <label for="recData">Data</label>
+          <input id="recData" type="date">
+          <div class="dica">Entra em Total de Receitas da aba "Orçam." do mês da data.</div>
+          <button id="recBtn" class="btn" onclick="lancarReceita()">Lançar receita</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cartão -->
+    <section id="aba-cartao" class="oculto">
+      <div class="mesnav">
+        <button onclick="mudarFatura(-1)">‹</button>
+        <h2 id="fatTitulo">…</h2>
+        <button onclick="mudarFatura(1)">›</button>
       </div>
       <div class="card">
-        <h3>Lançar despesa extra ou receita</h3>
-        <div class="seg" id="tTipo">
-          <button data-tipo="despesa" class="ativo">Despesa</button>
-          <button data-tipo="receita">Receita</button>
-        </div>
-        <label for="tValor">Valor</label>
-        <input id="tValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
-        <label for="tNome">Descrição</label>
-        <input id="tNome" placeholder="Ex.: Padaria Corrientes, PIX Lia" autocomplete="off">
-        <label for="tData">Data</label>
-        <input id="tData" type="date">
-        <div class="dica">Vai para a aba "Orçam." do mês da data: despesas em Despesas Extras/Cash, receitas em Total de Receitas. Para conta fixa, use a lista acima.</div>
-        <button id="tBtn" class="btn" onclick="lancarConta()">Lançar no orçamento</button>
+        <div id="fatTopo"></div>
+        <select id="fatFiltro" onchange="mostrarFatura()" style="margin-top:8px"><option value="">Todas as categorias</option></select>
       </div>
+      <div class="card"><div id="fatLista"><div class="vazio">Carregando…</div></div></div>
+      <button id="hBtn" class="btn sec" onclick="atualizarHistorico()">Atualizar histórico de lojas</button>
+      <div class="dica">Use depois de corrigir categorias direto na planilha. O app também atualiza sozinho a cada 4 horas.</div>
     </section>
 
     <!-- Resumo -->
@@ -229,7 +246,6 @@
   var PIN = '';
   var CATS = [];
   var HOJE = '';
-  var tipoConta = 'despesa';
   var deslocResumo = 0;
   var smsLinha = 0;
 
@@ -312,7 +328,7 @@
       return '<option>' + esc(c) + '</option>';
     }).join('') + '<option>Excepcionais</option>';
     $('cCat').innerHTML = opts;
-    $('cData').value = HOJE; $('tData').value = HOJE;
+    $('cData').value = HOJE; $('tData').value = HOJE; $('recData').value = HOJE;
     $('app').classList.remove('oculto');
   }
 
@@ -324,12 +340,13 @@
     document.querySelectorAll('nav button').forEach(function (x) {
       x.classList.toggle('ativo', x.getAttribute('data-aba') === aba);
     });
-    ['cartao', 'conta', 'resumo', 'pend'].forEach(function (a) {
+    ['lancar', 'conta', 'cartao', 'resumo', 'pend'].forEach(function (a) {
       $('aba-' + a).classList.toggle('oculto', a !== aba);
     });
     limparMsg();
     if (aba === 'resumo') carregarResumo();
     if (aba === 'conta') carregarFixas();
+    if (aba === 'cartao') carregarFatura();
     if (aba === 'pend') carregarPendentes();
   }
 
@@ -379,24 +396,23 @@
     var t = $('vTexto').value.trim();
     if (!t) return mostrar('erro', 'Fale ou escreva o lançamento. Ex.: 35 reais na padaria.');
     $('vBtn').disabled = true; $('vBtn').textContent = 'Lançando…';
-    chamar('appVozApp', PIN, t, 'cartao').then(function (r) {
+    chamar('appVozApp', PIN, t, 'conta').then(function (r) {
       mostrar(r.ok ? 'ok' : 'erro', esc(r.msg), r.ok && /^Lancei/.test(r.msg));
       if (r.ok) $('vTexto').value = '';
     }).catch(function (e) { mostrar('erro', esc(e.message)); })
       .then(function () { $('vBtn').disabled = false; $('vBtn').textContent = 'Lançar'; });
   }
   $('vTexto').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lancarVoz(); } });
-  function lancarVozConta() {
-    var t = $('vTextoConta').value.trim();
-    if (!t) return mostrar('erro', 'Fale ou escreva o lançamento. Ex.: paguei o condomínio, 1.800.');
-    $('vBtnConta').disabled = true; $('vBtnConta').textContent = 'Lançando…';
-    chamar('appVozApp', PIN, t, 'conta').then(function (r) {
-      mostrar(r.ok ? 'ok' : 'erro', esc(r.msg), r.ok && /^Lancei/.test(r.msg));
-      if (r.ok) { $('vTextoConta').value = ''; carregarFixas(); }
-    }).catch(function (e) { mostrar('erro', esc(e.message)); })
-      .then(function () { $('vBtnConta').disabled = false; $('vBtnConta').textContent = 'Lançar na conta'; });
+
+  /* ---------- Formulário: conta ou cartão ---------- */
+  function escolherMeio(meio) {
+    document.querySelectorAll('#lMeio button').forEach(function (x) { x.classList.toggle('ativo', x.getAttribute('data-meio') === meio); });
+    $('formConta').classList.toggle('oculto', meio !== 'conta');
+    $('formCartao').classList.toggle('oculto', meio !== 'cartao');
   }
-  $('vTextoConta').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lancarVozConta(); } });
+  document.querySelectorAll('#lMeio button').forEach(function (b) {
+    b.addEventListener('click', function () { escolherMeio(b.getAttribute('data-meio')); });
+  });
 
   function atualizarHistorico() {
     $('hBtn').disabled = true; $('hBtn').textContent = 'Atualizando… (uns 15 segundos)';
@@ -406,14 +422,8 @@
   }
 
   /* ---------- Conta ---------- */
-  document.querySelectorAll('#tTipo button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      tipoConta = b.getAttribute('data-tipo');
-      document.querySelectorAll('#tTipo button').forEach(function (x) { x.classList.toggle('ativo', x === b); });
-    });
-  });
   function lancarConta() {
-    var d = { tipo: tipoConta, valor: numero($('tValor').value), nome: $('tNome').value.trim(), data: $('tData').value };
+    var d = { tipo: 'despesa', valor: numero($('tValor').value), nome: $('tNome').value.trim(), data: $('tData').value };
     if (!(d.valor > 0)) return mostrar('erro', 'Informe o valor.');
     if (!d.nome) return mostrar('erro', 'Informe a descrição.');
     $('tBtn').disabled = true; $('tBtn').textContent = 'Lançando…';
@@ -421,7 +431,19 @@
       mostrar('ok', 'Lançado: ' + esc(r.texto), true);
       $('tValor').value = ''; $('tNome').value = ''; $('tData').value = HOJE;
     }).catch(function (e) { mostrar('erro', esc(e.message)); })
-      .then(function () { $('tBtn').disabled = false; $('tBtn').textContent = 'Lançar no orçamento'; });
+      .then(function () { $('tBtn').disabled = false; $('tBtn').textContent = 'Lançar na conta'; });
+  }
+  function lancarReceita() {
+    var d = { tipo: 'receita', valor: numero($('recValor').value), nome: $('recNome').value.trim(), data: $('recData').value };
+    if (!(d.valor > 0)) return mostrar('erro', 'Informe o valor da receita.');
+    if (!d.nome) return mostrar('erro', 'Informe a descrição da receita.');
+    $('recBtn').disabled = true; $('recBtn').textContent = 'Lançando…';
+    chamar('appLancarConta', PIN, d).then(function (r) {
+      mostrar('ok', 'Lançado: ' + esc(r.texto), true);
+      $('recValor').value = ''; $('recNome').value = ''; $('recData').value = HOJE;
+      carregarFixas();
+    }).catch(function (e) { mostrar('erro', esc(e.message)); })
+      .then(function () { $('recBtn').disabled = false; $('recBtn').textContent = 'Lançar receita'; });
   }
 
   /* ---------- Contas fixas ---------- */
@@ -477,19 +499,21 @@
           '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(recReal) + '</b>' +
           '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(recPrev) + '</span></span></div>'
         : '<div class="vazio">Nenhuma receita neste mês.</div>';
-      if (!r.itens.length) { $('fLista').innerHTML = '<div class="vazio">Nenhuma conta fixa neste mês.</div>'; return; }
+      if (!r.itens.length) { $('fLista').innerHTML = '<div class="vazio">Nenhuma despesa programada neste mês.</div>'; return; }
       $('fLista').innerHTML = ordemVencimento(r.itens).map(function (i) {
         var it = r.itens[i];
+        var ref = it.ligada ? it.realizado : it.previsto;
+        var qual = it.ligada ? 'fatura atual ' + moeda(it.realizado) + ' · orçado ' + moeda(it.previsto) : 'previsto ' + moeda(it.previsto);
         var situacao = it.pago
           ? '<div class="s pago">✓ ' + esc(String(it.nota).split('\n')[0]) + ' · ' + moeda(it.realizado) + '</div>'
           : estaVencida(it, deslocFixas)
-            ? '<div class="s vencida">Vencida dia ' + esc(it.venc) + ' · previsto ' + moeda(it.previsto) + '</div>'
-            : '<div class="s">venc. ' + esc(it.venc || '-') + ' · previsto ' + moeda(it.previsto) + '</div>';
-        return '<div class="fixa"><div class="topo"><span><span class="num">' + (it.numero || '?') + '</span>' + esc(it.nome) + '</span>' +
+            ? '<div class="s vencida">Vencida dia ' + esc(it.venc) + ' · ' + qual + '</div>'
+            : '<div class="s">venc. ' + esc(it.venc || '-') + ' · ' + qual + '</div>';
+        return '<div class="fixa"><div class="topo"><span>' + (it.numero ? '<span class="num">' + it.numero + '</span>' : '') + esc(it.nome) + '</span>' +
           '<button class="btn peq ' + (it.pago ? 'sec' : '') + '" id="pb' + i + '" data-rotulo="' + (it.pago ? 'Corrigir' : 'Pagar') + '" onclick="abrirPagar(' + i + ')">' + (it.pago ? 'Corrigir' : 'Pagar') + '</button></div>' +
           situacao +
           '<div id="fp' + i + '" class="pagar oculto"><div class="linha2">' +
-            '<div><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : it.previsto).replace('R$ ', '') + '"></div>' +
+            '<div><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
             '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +
             '<div class="linha2"><div><button class="btn sec" onclick="fecharPagar(' + i + ')">Cancelar</button></div>' +
             '<div><button class="btn" id="fb' + i + '" onclick="pagarFixa(' + i + ')">Confirmar</button></div></div></div>' +
@@ -513,7 +537,7 @@
   function pagarFixa(i) {
     var it = FIXAS.itens[i];
     var d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, valor: numero($('fv' + i).value), data: $('fd' + i).value };
-    if (!it.numero) return mostrar('erro', 'Essa conta ainda não tem número. Me avise para eu numerar.');
+    if (!it.numero) return mostrar('erro', 'Essa despesa ainda não tem número. Me avise para eu numerar.');
     if (!(d.valor > 0)) return mostrar('erro', 'Informe o valor.');
     $('fb' + i).disabled = true; $('fb' + i).textContent = 'Lançando…';
     chamar('appPagarFixa', PIN, d).then(function (r) {
@@ -531,6 +555,7 @@
     chamar('appDesfazer', PIN).then(function (r) {
       mostrar('ok', esc(r.texto) + (r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''));
       if (!$('aba-conta').classList.contains('oculto')) carregarFixas();
+      if (!$('aba-cartao').classList.contains('oculto')) carregarFatura();
     }).catch(function (e) { mostrar('erro', esc(e.message)); });
   }
 
@@ -573,20 +598,20 @@
       var fixas = r.aPagar.length
         ? ordemVencimento(r.aPagar).map(function (i) {
             var x = r.aPagar[i], atraso = estaVencida(x, deslocConta);
-            return '<div class="tot"><span><span class="num">' + (x.numero || '?') + '</span>' + esc(x.nome) +
+            return '<div class="tot"><span>' + (x.numero ? '<span class="num">' + x.numero + '</span>' : '') + esc(x.nome) +
               (x.venc ? '<span class="dica' + (atraso ? ' venc-atraso' : '') + '" style="display:block;margin:2px 0 0">' + (atraso ? 'Vencida dia ' : 'venc. ') + esc(x.venc) + '</span>' : '') + '</span><span>' + moeda(x.previsto) + '</span></div>';
           }).join('')
-        : '<div class="vazio" style="padding:8px 0">Todas as contas fixas estão marcadas como pagas.</div>';
+        : '<div class="vazio" style="padding:8px 0">Todas as despesas programadas estão marcadas como pagas.</div>';
       $('rConteudo').innerHTML =
         '<div class="card">' +
           linhaTot('Receitas', r.receitas) + linhaTot('Despesas', r.despesas) +
           (saldo ? '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo</b><span class="dica" style="display:block;margin:2px 0 0">receitas − despesas</span></span><span' + saldoCor + '><b>' + moeda(saldo.real) + '</b>' +
             '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(saldo.prev) + '</span></span></div>' : '') +
-          '<div class="dica">Valores da aba "Orçam." do mês. Nas contas fixas, a planilha já traz o previsto como realizado até você lançar o valor pago.</div>' +
+          '<div class="dica">Valores da aba "Orçam." do mês. Nas despesas programadas, a planilha já traz o previsto como realizado até você lançar o valor pago.</div>' +
         '</div>' +
         '<div class="card">' + secoes + '</div>' +
-        '<div class="card"><h3>Contas fixas: ' + r.fixasPagas + ' de ' + r.fixasTotal + ' pagas</h3>' +
-          (r.aPagar.length ? '<div class="dica" style="margin-top:0">Faltam ' + moeda(r.aPagarTotal) + ' (previsto)</div>' : '') +
+        '<div class="card"><h3>Despesas programadas: ' + r.fixasPagas + ' de ' + r.fixasTotal + ' pagas</h3>' +
+          (r.aPagar.length ? '<div class="dica" style="margin-top:0">Faltam ' + moeda(r.aPagarTotal) + ' (previsto; no Mastercard, a fatura atual)</div>' : '') +
           fixas + '</div>';
     }).catch(function (e) { $('rConteudo').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
@@ -628,6 +653,47 @@
           pct +
         '</div><div class="card">' + cats + '</div>';
     }).catch(function (e) { $('rConteudo').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
+  }
+
+  /* ---------- Fatura do cartão ---------- */
+  var deslocFatura = 0, FATURA = null;
+  function mudarFatura(n) { deslocFatura += n; carregarFatura(); }
+  function carregarFatura() {
+    $('fatTitulo').textContent = '…';
+    $('fatTopo').innerHTML = '';
+    $('fatLista').innerHTML = '<div class="vazio">Carregando…</div>';
+    chamar('appFatura', PIN, deslocFatura).then(function (r) {
+      FATURA = r;
+      $('fatTitulo').textContent = r.titulo;
+      if (r.erro) { $('fatLista').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
+      var sel = $('fatFiltro'), atual = sel.value;
+      var nomes = r.categorias.map(function (c) { return c.nome; });
+      if (r.itens.some(function (x) { return x.cat === 'Excepcionais'; })) nomes.push('Excepcionais');
+      sel.innerHTML = '<option value="">Todas as categorias</option>' + nomes.map(function (n) {
+        return '<option>' + esc(n) + '</option>';
+      }).join('');
+      if (nomes.indexOf(atual) >= 0) sel.value = atual;
+      mostrarFatura();
+    }).catch(function (e) { $('fatLista').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
+  }
+  function mostrarFatura() {
+    var r = FATURA;
+    if (!r || r.erro) return;
+    var f = $('fatFiltro').value;
+    var itens = r.itens.filter(function (x) { return !f || x.cat === f; });
+    var soma = itens.reduce(function (s, x) { return s + x.valor; }, 0);
+    var cat = r.categorias.filter(function (c) { return c.nome === f; })[0];
+    var total = f ? soma : (r.fatura != null ? r.fatura : soma);
+    $('fatTopo').innerHTML = '<div class="tot" style="padding-top:0"><span><b>' + (f ? esc(f) : 'Total da fatura até agora') + '</b>' +
+      '<span class="dica" style="display:block;margin:2px 0 0">' + itens.length + (itens.length === 1 ? ' lançamento' : ' lançamentos') + '</span></span>' +
+      '<span><b>' + moeda(total) + '</b>' + (cat && cat.prev > 0 ? '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(cat.prev) + '</span>' : '') + '</span></div>';
+    $('fatLista').innerHTML = itens.length
+      ? itens.map(function (x) {
+          var info = [x.data, x.parc ? 'parcela ' + x.parc : '', f ? '' : x.cat].filter(Boolean).join(' · ');
+          return '<div class="tot" style="border-bottom:1px solid var(--linha);padding:8px 0"><span>' + esc(x.nome) +
+            '<span class="dica" style="display:block;margin:2px 0 0">' + esc(info) + '</span></span><span>' + moeda(x.valor) + '</span></div>';
+        }).join('')
+      : '<div class="vazio">Nenhum lançamento' + (f ? ' nesta categoria' : ' nesta fatura') + '.</div>';
   }
 
   /* ---------- Pendentes ---------- */
@@ -678,7 +744,8 @@
   }
   function usarNoForm(i) {
     var p = window.__pend[i];
-    irPara('cartao');
+    irPara('lancar');
+    escolherMeio('cartao');
     $('cValor').value = String(p.valor.toFixed(2)).replace('.', ',');
     $('cNome').value = p.loja; $('cData').value = p.dataIso || HOJE;
     $('cParc').value = p.parcelas || 1; smsLinha = p.linha; infoParcelas();

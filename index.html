@@ -93,6 +93,18 @@
   .fixa .pagar .linha2 input { font-size: 16px; }
   .fixa .btn.peq { margin-top: 0; }
   .fixa .botoes { display: flex; gap: 6px; flex: none; }
+  .fixa .linhaf { display: flex; gap: 12px; align-items: center; }
+  .fixa .corpo { flex: 1; min-width: 0; }
+  .fixa .nomef { font-size: 15px; }
+  .dtv { flex: none; width: 54px; text-align: center; border-radius: 10px; padding: 6px 0; background: var(--bg); border: 1px solid var(--borda); }
+  .dtv .d { font-size: 21px; font-weight: 600; line-height: 1.1; }
+  .dtv .m { font-size: 11px; color: var(--sub); letter-spacing: .5px; }
+  .dtv.atraso { border-color: #7a3a40; }
+  .dtv.atraso .d { color: var(--vermelho); }
+  .fixa.paga .linhaf { opacity: .7; }
+  .fixa .linhaf .botoes { flex-direction: column; }
+  .fixa .linhaf .botoes .btn.peq { padding: 8px 10px; }
+  .cod { font-size: 12px; color: var(--sub); background: var(--linha); border-radius: 6px; padding: 1px 6px; margin-right: 6px; white-space: nowrap; }
   .etq { display: inline-block; font-size: 12px; padding: 3px 9px; border-radius: 999px; margin-top: 5px; white-space: nowrap; }
   .etq.auto { background: var(--etq-auto-bg); color: var(--etq-auto); }
   .etq.aprog { background: var(--etq-aprog-bg); color: var(--etq-aprog); }
@@ -583,9 +595,13 @@
           ? '<button class="btn peq sec" id="pb' + i + '" data-rotulo="Corrigir" onclick="abrirPagar(' + i + ',\'pagar\')">Corrigir</button>'
           : (manual ? '<button class="btn peq sec" id="pp' + i + '" data-rotulo="' + (it.programado ? 'Alterar' : 'Programar') + '" onclick="abrirPagar(' + i + ',\'programar\')">' + (it.programado ? 'Alterar' : 'Programar') + '</button>' : '') +
             '<button class="btn peq" id="pb' + i + '" data-rotulo="Pagar" onclick="abrirPagar(' + i + ',\'pagar\')">Pagar</button>';
-        return '<div class="fixa"><div class="topo"><span>' + (it.numero ? '<span class="num">' + it.numero + '</span>' : '') + esc(it.nome) + '</span>' +
+        var dia = parseInt(it.venc, 10);
+        var bloco = '<div class="dtv' + (!it.pago && it.secao !== 'auto' && !it.programado && estaVencida(it, deslocFixas) ? ' atraso' : '') + '">' +
+          '<div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
+        return '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf">' + bloco +
+          '<div class="corpo"><div class="nomef">' + (it.numero ? '<span class="cod">Cód. ' + it.numero + '</span>' : '') + esc(it.nome) + '</div>' +
+          etiqueta(it) + '<div class="s">' + qual + '</div></div>' +
           '<span class="botoes">' + botoes + '</span></div>' +
-          etiqueta(it) + '<div class="s">' + qual + '</div>' +
           '<div id="fp' + i + '" class="pagar oculto">' +
             '<div class="linha2"><div id="fvc' + i + '"><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
             '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +
@@ -600,13 +616,13 @@
     var dia = parseInt(it.venc, 10);
     return dia ? ('0' + dia).slice(-2) + '/' + ('0' + (FIXAS.mes + 1)).slice(-2) : '';
   }
+  var MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   function etiqueta(it) {
-    var v = dataVenc(it);
     if (it.pago) return '<span class="etq pago">✓ Pago em ' + esc(String(it.pagoEm || '').slice(0, 5)) + '</span>';
-    if (it.secao === 'auto') return '<span class="etq auto">Débito automático' + (v ? ' · ' + v : '') + '</span>';
+    if (it.secao === 'auto') return '<span class="etq auto">Débito automático</span>';
     if (it.programado) return '<span class="etq prog">Programado p/ ' + esc(it.programado.slice(0, 5)) + '</span>';
-    if (estaVencida(it, deslocFixas)) return '<span class="etq venc">Vencida em ' + v + ' · a programar</span>';
-    return '<span class="etq aprog">A programar' + (v ? ' · vence ' + v : '') + '</span>';
+    if (estaVencida(it, deslocFixas)) return '<span class="etq venc">Vencida · a programar</span>';
+    return '<span class="etq aprog">A programar</span>';
   }
   var MODO_FIXA = {};
   function fecharPagar(i) {
@@ -753,21 +769,28 @@
         pct = '<div class="tot"><span>Parcelas da casa ' + (r.parcelas != null ? '(' + moeda(r.parcelas) + ')' : '') +
           '</span><span class="pct ' + cor + '">' + (r.pct * 100).toFixed(1).replace('.', ',') + '%</span></div>';
       }
-      var totPrev = r.categorias.reduce(function (s, c) { return s + c.prev; }, 0);
-      var totGasto = r.categorias.reduce(function (s, c) { return s + c.atual; }, 0);
+      // Despesas reembolsáveis ficam fora do previsto e do gasto (voltam como receita na conta).
+      var reemb = r.categorias.filter(function (c) { return /reembols/i.test(c.nome); });
+      var casa = r.categorias.filter(function (c) { return !/reembols/i.test(c.nome); });
+      var totReemb = reemb.reduce(function (s, c) { return s + c.atual; }, 0);
+      var totPrev = casa.reduce(function (s, c) { return s + c.prev; }, 0);
+      var totGasto = casa.reduce(function (s, c) { return s + c.atual; }, 0);
       var sobra = totPrev - totGasto;
       $('rConteudo').innerHTML =
         '<div class="card">' +
           '<div class="tot"><span>Previsto</span><span>' + moeda(totPrev) + '</span></div>' +
           '<div class="tot"><span>Gasto até agora</span><span>' + moeda(totGasto) + '</span></div>' +
           '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo</b>' +
-            '<span class="dica" style="display:block;margin:2px 0 0">previsto − gasto (sem excepcionais)</span></span>' +
+            '<span class="dica" style="display:block;margin:2px 0 0">previsto − gasto (sem excepcionais e reembolsáveis)</span></span>' +
             '<span' + (sobra < 0 ? ' style="color:var(--vermelho)"' : ' style="color:var(--verde)"') + '><b>' + moeda(sobra) + '</b></span></div>' +
         '</div>' +
         '<div class="card">' +
           (r.normais != null ? '<div class="tot"><span>Gastos normais</span><b>' + moeda(r.normais) + '</b></div>' : '') +
           '<div class="tot"><span>Excepcionais</span><b>' + moeda(r.excepcionais) + '</b></div>' +
-          (r.fatura != null ? '<div class="tot"><span>Total da fatura</span><b>' + moeda(r.fatura) + '</b></div>' : '') +
+          (r.fatura != null ? '<div class="tot"><span>Total da fatura</span><b>' + moeda(r.fatura) + '</b></div>' +
+            '<div class="tot"><span>Despesas Reembolsáveis</span><b>' + moeda(totReemb) + '</b></div>' +
+            '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Fatura Casa</b>' +
+              '<span class="dica" style="display:block;margin:2px 0 0">total − reembolsáveis</span></span><b>' + moeda(r.fatura - totReemb) + '</b></div>' : '') +
           pct +
         '</div><div class="card">' + cats + '</div>';
     }).catch(function (e) { $('rConteudo').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });

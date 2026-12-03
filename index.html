@@ -361,7 +361,27 @@
     if (aba === 'conta') carregarFixas();
     if (aba === 'cartao') carregarFatura();
     if (aba === 'pend') carregarPendentes();
+    window.scrollTo(0, 0);
   }
+
+  /* Arrastar para a esquerda ou direita troca de aba. */
+  var ABAS = ['lancar', 'conta', 'cartao', 'resumo', 'pend'];
+  var toque = null;
+  document.addEventListener('touchstart', function (e) {
+    var alvo = e.target;
+    if (e.touches.length !== 1 || (alvo.closest && alvo.closest('input, select, textarea, .seg, nav'))) { toque = null; return; }
+    toque = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!toque || $('app').classList.contains('oculto')) return;
+    var dx = e.changedTouches[0].clientX - toque.x, dy = e.changedTouches[0].clientY - toque.y;
+    var rapido = Date.now() - toque.t < 700;
+    toque = null;
+    if (!rapido || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+    var atual = ABAS.filter(function (a) { return !$('aba-' + a).classList.contains('oculto'); })[0];
+    var i = ABAS.indexOf(atual) + (dx < 0 ? 1 : -1);
+    if (i >= 0 && i < ABAS.length) irPara(ABAS[i]);
+  }, { passive: true });
 
   /* ---------- Cartão ---------- */
   var ultimaSugestao = '';
@@ -740,7 +760,7 @@
         '<div class="card">' +
           '<div class="tot"><span>Previsto</span><span>' + moeda(totPrev) + '</span></div>' +
           '<div class="tot"><span>Gasto até agora</span><span>' + moeda(totGasto) + '</span></div>' +
-          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo para gastar</b>' +
+          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo</b>' +
             '<span class="dica" style="display:block;margin:2px 0 0">previsto − gasto (sem excepcionais)</span></span>' +
             '<span' + (sobra < 0 ? ' style="color:var(--vermelho)"' : ' style="color:var(--verde)"') + '><b>' + moeda(sobra) + '</b></span></div>' +
         '</div>' +

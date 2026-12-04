@@ -137,6 +137,16 @@
   .face { width: 72px; height: 72px; border-radius: 18px; border: 2px solid var(--azul); margin: 22px auto 10px;
     display: flex; align-items: center; justify-content: center; color: var(--azul); }
   .face svg { width: 42px; height: 42px; }
+  .busca { display: flex; align-items: center; gap: 8px; }
+  .busca input { flex: 1; }
+  .escopo { display: flex; gap: 8px; margin-top: 10px; }
+  .escopo button { border: 0; border-radius: 14px; padding: 6px 12px; font-size: 14px; background: var(--bg); color: var(--sub); }
+  .escopo button.ativo { background: var(--azul-claro); color: var(--txt); }
+  .lanc { cursor: pointer; }
+  .lanc:active { opacity: .7; }
+  .folha-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: flex; align-items: flex-end; }
+  .folha { background: var(--card); width: 100%; border-radius: 18px 18px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .folha .puxador { width: 40px; height: 4px; border-radius: 2px; background: var(--borda); margin: 0 auto 14px; }
 </style>
 </head>
 <body>
@@ -278,6 +288,13 @@
         <button onclick="mudarFatura(1)">›</button>
       </div>
       <div class="card">
+        <div class="busca"><input id="busca" type="search" placeholder="Buscar lançamento" autocomplete="off" enterkeyhint="search"></div>
+        <div class="escopo" id="escopo">
+          <button data-esc="fatura" class="ativo">Esta fatura</button>
+          <button data-esc="todas">Todas</button>
+        </div>
+      </div>
+      <div class="card">
         <div id="fatTopo"></div>
         <select id="fatFiltro" onchange="mostrarFatura()" style="margin-top:8px"><option value="">Todas as categorias</option></select>
       </div>
@@ -285,6 +302,23 @@
       <button id="hBtn" class="btn sec" onclick="atualizarHistorico()">Atualizar histórico de lojas</button>
       <div class="dica">Use depois de corrigir categorias direto na planilha. O app também atualiza sozinho a cada 4 horas.</div>
     </section>
+
+    <div id="folhaEditar" class="folha-fundo oculto" onclick="if(event.target===this)fecharEdicao()">
+      <div class="folha">
+        <div class="puxador"></div>
+        <div class="tot" style="padding:0"><b style="font-size:17px">Editar lançamento</b><b id="eValor" style="font-size:17px"></b></div>
+        <div id="eInfo" class="dica" style="margin-top:2px"></div>
+        <label for="eNome">Descrição</label>
+        <input id="eNome" autocomplete="off">
+        <label for="eCat">Categoria</label>
+        <select id="eCat"></select>
+        <div class="dica">Mudar a categoria move o lançamento para o bloco certo na planilha. Valor e data vêm do banco e não mudam.</div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn sec" style="flex:1" onclick="fecharEdicao()">Cancelar</button>
+          <button id="eBtn" class="btn" style="flex:2" onclick="salvarEdicao()">Salvar</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Resumo -->
     <section id="aba-resumo" class="oculto">
@@ -486,7 +520,7 @@
   var toque = null;
   document.addEventListener('touchstart', function (e) {
     var alvo = e.target;
-    if (e.touches.length !== 1 || (alvo.closest && alvo.closest('input, select, textarea, .seg, nav'))) { toque = null; return; }
+    if (e.touches.length !== 1 || (alvo.closest && alvo.closest('input, select, textarea, .seg, nav, .folha-fundo'))) { toque = null; return; }
     toque = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
   }, { passive: true });
   document.addEventListener('touchend', function (e) {
@@ -998,21 +1032,86 @@
   function mostrarFatura() {
     var r = FATURA;
     if (!r || r.erro) return;
+    var termo = normal($('busca').value);
+    if (termo.length >= 2 && ESCOPO === 'todas') return buscarTodas();
     var f = $('fatFiltro').value;
-    var itens = r.itens.filter(function (x) { return !f || x.cat === f; });
+    var itens = r.itens.filter(function (x) {
+      return (!f || x.cat === f) && (termo.length < 2 || normal(x.nome).indexOf(termo) >= 0 || normal(x.cat).indexOf(termo) >= 0);
+    }).map(function (x) { x.ano = r.ano; x.mesNum = r.mesNum; return x; });
     var soma = itens.reduce(function (s, x) { return s + x.valor; }, 0);
     var cat = r.categorias.filter(function (c) { return c.nome === f; })[0];
     var total = f ? soma : (r.fatura != null ? r.fatura : soma);
-    $('fatTopo').innerHTML = '<div class="tot" style="padding-top:0"><span><b>' + (f ? esc(f) : 'Total da fatura até agora') + '</b>' +
+    var rotulo = termo.length >= 2 ? 'Resultado da busca' : (f ? esc(f) : 'Total da fatura até agora');
+    if (termo.length >= 2) total = soma;
+    $('fatTopo').innerHTML = '<div class="tot" style="padding-top:0"><span><b>' + rotulo + '</b>' +
       '<span class="dica" style="display:block;margin:2px 0 0">' + itens.length + (itens.length === 1 ? ' lançamento' : ' lançamentos') + '</span></span>' +
       '<span><b>' + moeda(total) + '</b>' + (cat && cat.prev > 0 ? '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(cat.prev) + '</span>' : '') + '</span></div>';
+    LISTA = itens;
     $('fatLista').innerHTML = itens.length
-      ? itens.map(function (x) {
-          var info = [x.data, x.parc ? 'parcela ' + x.parc : '', f ? '' : x.cat].filter(Boolean).join(' · ');
-          return '<div class="tot" style="border-bottom:1px solid var(--linha);padding:8px 0"><span>' + esc(x.nome) +
-            '<span class="dica" style="display:block;margin:2px 0 0">' + esc(info) + '</span></span><span>' + moeda(x.valor) + '</span></div>';
-        }).join('')
-      : '<div class="vazio">Nenhum lançamento' + (f ? ' nesta categoria' : ' nesta fatura') + '.</div>';
+      ? itens.map(function (x, i) { return linhaLanc(x, i, !f, false); }).join('')
+      : '<div class="vazio">Nenhum lançamento' + (termo.length >= 2 ? ' encontrado' : f ? ' nesta categoria' : ' nesta fatura') + '.</div>';
+  }
+
+  /* ---------- Busca e edição no cartão ---------- */
+  var LISTA = [], ESCOPO = 'fatura', tBusca = null, EDIT = null;
+  function normal(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function linhaLanc(x, i, comCat, comFatura) {
+    var info = [x.data, x.parc ? 'parcela ' + x.parc : '', comCat ? x.cat : '', comFatura ? 'fatura ' + x.fatura : ''].filter(Boolean).join(' · ');
+    return '<div class="tot lanc" onclick="editarItem(' + i + ')" style="border-bottom:1px solid var(--linha);padding:8px 0"><span>' + esc(x.nome) +
+      '<span class="dica" style="display:block;margin:2px 0 0">' + esc(info) + '</span></span><span>' + moeda(x.valor) + '</span></div>';
+  }
+  $('busca').addEventListener('input', function () {
+    clearTimeout(tBusca);
+    tBusca = setTimeout(mostrarFatura, ESCOPO === 'todas' ? 500 : 150);
+  });
+  document.querySelectorAll('#escopo button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      ESCOPO = b.getAttribute('data-esc');
+      document.querySelectorAll('#escopo button').forEach(function (x) { x.classList.toggle('ativo', x === b); });
+      mostrarFatura();
+    });
+  });
+  function buscarTodas() {
+    var termo = $('busca').value.trim();
+    $('fatTopo').innerHTML = '<div class="tot" style="padding-top:0"><b>Buscando em todas as faturas…</b></div>';
+    $('fatLista').innerHTML = '';
+    chamar('appBuscar', PIN, termo).then(function (lista) {
+      if ($('busca').value.trim() !== termo) return;
+      LISTA = lista;
+      var soma = lista.reduce(function (s, x) { return s + x.valor; }, 0);
+      $('fatTopo').innerHTML = '<div class="tot" style="padding-top:0"><span><b>Resultado em todas as faturas</b>' +
+        '<span class="dica" style="display:block;margin:2px 0 0">' + lista.length + (lista.length === 1 ? ' lançamento' : ' lançamentos') + '</span></span>' +
+        '<span><b>' + moeda(soma) + '</b></span></div>';
+      $('fatLista').innerHTML = lista.length ? lista.map(function (x, i) { return linhaLanc(x, i, true, true); }).join('')
+        : '<div class="vazio">Nada encontrado.</div>';
+    }).catch(function (e) { $('fatLista').innerHTML = '<div class="vazio">' + esc(e.message) + '</div>'; });
+  }
+  function editarItem(i) {
+    var x = LISTA[i]; if (!x) return;
+    EDIT = x;
+    $('eValor').textContent = moeda(x.valor);
+    $('eInfo').textContent = [x.data, x.parc ? 'parcela ' + x.parc : '', 'fatura ' + (x.fatura || (MESES_TXT[x.mesNum] + '/' + x.ano))].filter(Boolean).join(' · ');
+    $('eNome').value = x.nome;
+    $('eCat').innerHTML = CATS.concat(['Excepcionais']).map(function (c) {
+      return '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>';
+    }).join('');
+    $('folhaEditar').classList.remove('oculto');
+  }
+  var MESES_TXT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  function fecharEdicao() { $('folhaEditar').classList.add('oculto'); EDIT = null; }
+  function salvarEdicao() {
+    var x = EDIT; if (!x) return;
+    var novoNome = $('eNome').value.trim(), novaCat = $('eCat').value;
+    if (!novoNome) return;
+    if (novoNome === x.nome && novaCat === x.cat) return fecharEdicao();
+    $('eBtn').disabled = true; $('eBtn').textContent = 'Salvando…';
+    chamar('appEditarCartao', PIN, { ano: x.ano, mesNum: x.mesNum, r: x.r, c: x.c, nome: x.nome, catAtual: x.cat, novoNome: novoNome, novaCat: novaCat })
+      .then(function (r) {
+        fecharEdicao();
+        mostrar('ok', esc(r.texto));
+        if (ESCOPO === 'todas' && normal($('busca').value).length >= 2) buscarTodas(); else carregarFatura();
+      }).catch(function (e) { mostrar('erro', esc(e.message)); fecharEdicao(); })
+      .then(function () { $('eBtn').disabled = false; $('eBtn').textContent = 'Salvar'; });
   }
 
   /* ---------- Pendentes ---------- */

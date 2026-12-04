@@ -118,6 +118,25 @@
   .btn-voz.conta { background: var(--azul); color: var(--on-azul); }
   .btn-voz.ouvindo { background: #8c3a42; color: #fff; animation: pulsar 1.2s ease-in-out infinite; }
   @keyframes pulsar { 50% { opacity: .75; } }
+  .voz-centro { text-align: center; padding: 18px 0 6px; }
+  .mic { width: 150px; height: 150px; border-radius: 50%; border: 0; background: var(--azul); color: var(--on-azul);
+    display: flex; align-items: center; justify-content: center; margin: 0 auto; -webkit-appearance: none; }
+  .mic svg { width: 64px; height: 64px; }
+  .mic:active { transform: scale(.97); }
+  .mic.ouvindo { background: #8c3a42; color: #fff; animation: pulsar 1.2s ease-in-out infinite; }
+  .voz-rot { font-size: 17px; font-weight: 600; margin-top: 14px; }
+  .pilulas { display: flex; justify-content: center; gap: 10px; margin: 18px 0 14px; }
+  .pilula { background: var(--card); color: var(--azul); border: 0; border-radius: 18px; padding: 9px 16px; font-size: 15px; }
+  .pilula.ativo { background: var(--azul-claro); color: var(--txt); }
+  .hist-tit { font-size: 13px; color: var(--sub); margin: 10px 2px 6px; }
+  .hist { background: var(--card); border-radius: 12px; padding: 2px 14px; }
+  .hist .it { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linha); font-size: 15px; }
+  .hist .it:last-child { border-bottom: 0; }
+  .hist .it small { color: var(--sub); font-size: 12px; }
+  .hist .desf { color: var(--sub); }
+  .face { width: 72px; height: 72px; border-radius: 18px; border: 2px solid var(--azul); margin: 22px auto 10px;
+    display: flex; align-items: center; justify-content: center; color: var(--azul); }
+  .face svg { width: 42px; height: 42px; }
 </style>
 </head>
 <body>
@@ -125,9 +144,17 @@
 <div id="telaSenha" class="oculto">
   <div id="entrar" class="card">
     <h2 style="margin:0 0 6px;font-size:19px">Gastos da Casa</h2>
-    <div class="dica" style="margin-bottom:6px">Digite a senha (a mesma do Atalho do iPhone). Ela fica guardada neste aparelho.</div>
-    <input id="pin" type="password" autocomplete="current-password" placeholder="Senha">
-    <button class="btn" onclick="entrar()">Entrar</button>
+    <div id="blocoFace" class="oculto" style="text-align:center">
+      <div class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 10v1M15 10v1M12 10v3h-1M9.5 15.5c1.5 1 3.5 1 5 0"/></svg></div>
+      <div id="faceMsg" class="dica">Abrindo com Face ID…</div>
+      <button class="btn" onclick="entrarFace()">Entrar com Face ID</button>
+      <div style="margin-top:12px"><a href="#" style="color:var(--sub)" onclick="mostrarSenha();return false;">Usar senha</a></div>
+    </div>
+    <div id="blocoSenha">
+      <div class="dica" style="margin-bottom:6px">Digite a senha (a mesma do Atalho do iPhone). Ela fica guardada neste aparelho.</div>
+      <input id="pin" type="password" autocomplete="current-password" placeholder="Senha">
+      <button class="btn" onclick="entrar()">Entrar</button>
+    </div>
     <div id="erroSenha" class="dica" style="color:var(--vermelho)"></div>
   </div>
 </div>
@@ -148,16 +175,26 @@
 
     <!-- Lançar -->
     <section id="aba-lancar">
-      <button id="btnVoz" type="button" class="btn btn-voz conta" onclick="falar()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
-        <span id="btnVozTxt">Falar lançamento</span>
-      </button>
+      <div class="voz-centro">
+        <button id="btnVoz" type="button" class="mic" onclick="falar()" aria-label="Falar lançamento">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0"></path><path d="M12 18v4"></path></svg>
+        </button>
+        <div id="btnVozTxt" class="voz-rot">Toque para falar</div>
+        <div class="dica" style="min-height:0">"50 reais na padaria" · "pix de 200 para a diarista"</div>
+      </div>
+      <div class="pilulas">
+        <button type="button" class="pilula" id="pDigitar" onclick="abrirPainel('digitar')">Digitar</button>
+        <button type="button" class="pilula" id="pForm" onclick="abrirPainel('form')">Formulário</button>
+      </div>
+      <div id="painelDigitar" class="oculto">
       <div class="card">
         <label for="vTexto">Lançamento rápido: fale ou escreva</label>
         <input id="vTexto" placeholder="Ex.: 35 reais na padaria" autocomplete="off" enterkeyhint="send">
         <div class="dica">Vai para a conta corrente. Despesa programada é reconhecida pelo nome ou número ("paguei o condomínio", "paguei número 20"); o resto entra em Despesas Extras. Para o cartão, diga "no cartão". "Recebi..." vira receita.</div>
         <button id="vBtn" class="btn" onclick="lancarVoz()">Lançar</button>
       </div>
+      </div>
+      <div id="painelForm" class="oculto">
       <div class="card">
         <div class="seg" id="lMeio">
           <button data-meio="conta" class="ativo">Conta</button>
@@ -196,6 +233,9 @@
           <button id="cBtn" class="btn" onclick="lancarCartao()">Lançar no cartão</button>
         </div>
       </div>
+      </div>
+      <div class="hist-tit">Últimos lançamentos</div>
+      <div id="hist" class="hist"><div class="it"><small>Carregando…</small></div></div>
     </section>
 
     <!-- Conta -->
@@ -322,6 +362,7 @@
   }
 
   function mostrar(tipo, html, comDesfazer) {
+    if (comDesfazer && tipo === 'ok') { fecharPaineis(); carregarHist(); }
     $('msg').innerHTML = '<div class="aviso ' + tipo + '">' + html +
       (comDesfazer ? '<div class="acoes"><a href="#" onclick="desfazer();return false;">Desfazer</a></div>' : '') + '</div>';
     window.scrollTo(0, 0);
@@ -329,12 +370,73 @@
   function limparMsg() { $('msg').innerHTML = ''; }
 
   /* ---------- Entrada ---------- */
+  /*
+   * Face ID: uma chave de acesso (passkey) do próprio iPhone guarda a senha do app.
+   * Ao abrir, o Face ID libera a chave e o app entra sem digitar nada.
+   * Se o Face ID falhar ou não existir no aparelho, a senha continua valendo.
+   */
+  var TEM_FACE = !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext && !(window.google && google.script));
+  function b64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+  function aleatorio(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+
   function iniciar() {
     PIN = ler('pinGastos');
+    var faceAtivo = ler('faceGastos') === '1';
+    if (TEM_FACE && (faceAtivo || !PIN)) {
+      $('telaSenha').classList.remove('oculto');
+      if (faceAtivo || !PIN) { $('blocoFace').classList.remove('oculto'); $('blocoSenha').classList.add('oculto'); }
+      entrarFace(true);
+      return;
+    }
     if (!PIN) { $('telaSenha').classList.remove('oculto'); return; }
     chamar('appEntrar', PIN).then(abrirApp).catch(function () {
       apagar('pinGastos'); PIN = '';
       $('telaSenha').classList.remove('oculto');
+    });
+  }
+  function mostrarSenha() {
+    $('blocoFace').classList.add('oculto'); $('blocoSenha').classList.remove('oculto'); $('pin').focus();
+  }
+  function entrarFace(automatico) {
+    if (!TEM_FACE) return mostrarSenha();
+    $('faceMsg').textContent = 'Abrindo com Face ID…'; $('erroSenha').textContent = '';
+    navigator.credentials.get({ publicKey: {
+      challenge: aleatorio(32), rpId: location.hostname, userVerification: 'required', timeout: 60000
+    } }).then(function (cred) {
+      var p = cred && cred.response && cred.response.userHandle ? new TextDecoder().decode(cred.response.userHandle) : '';
+      if (!p) throw new Error('sem chave');
+      $('faceMsg').textContent = 'Entrando…';
+      return chamar('appEntrar', p).then(function (r) {
+        PIN = p; guardar('pinGastos', p); guardar('faceGastos', '1');
+        $('telaSenha').classList.add('oculto');
+        abrirApp(r);
+      });
+    }).catch(function (e) {
+      // Ainda sem Face ID neste aparelho: segue para a senha, sem insistir.
+      if (automatico && ler('faceGastos') !== '1') return mostrarSenha();
+      $('faceMsg').textContent = automatico ? 'Toque em "Entrar com Face ID".' : 'Não deu certo. Tente de novo ou use a senha.';
+      if (e && /Senha/.test(e.message || '')) $('erroSenha').textContent = 'A senha guardada no Face ID não vale mais. Entre com a senha.';
+    });
+  }
+  function oferecerFace() {
+    if (!TEM_FACE || ler('faceGastos') === '1' || ler('faceRecusado') === '1') return;
+    $('msg').innerHTML = '<div class="aviso ok">Quer entrar com Face ID nas próximas vezes, sem digitar a senha?' +
+      '<div class="acoes"><a href="#" onclick="ativarFace();return false;">Ativar Face ID</a> · ' +
+      '<a href="#" onclick="guardar(\'faceRecusado\',\'1\');limparMsg();return false;">Agora não</a></div></div>';
+  }
+  function ativarFace() {
+    navigator.credentials.create({ publicKey: {
+      challenge: aleatorio(32),
+      rp: { name: 'Gastos da Casa', id: location.hostname },
+      user: { id: new TextEncoder().encode(PIN), name: 'Gastos da Casa', displayName: 'Gastos da Casa' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', requireResidentKey: true, userVerification: 'required' },
+      timeout: 60000
+    } }).then(function () {
+      guardar('faceGastos', '1');
+      mostrar('ok', 'Face ID ativado. Na próxima vez o app abre com o seu rosto.');
+    }).catch(function () {
+      mostrar('erro', 'Não consegui ativar o Face ID. Você pode tentar de novo quando abrir o app.');
     });
   }
   function entrar() {
@@ -355,6 +457,8 @@
     $('cCat').innerHTML = opts;
     $('cData').value = HOJE; $('tData').value = HOJE; $('recData').value = HOJE;
     $('app').classList.remove('oculto');
+    carregarHist();
+    oferecerFace();
   }
 
   /* ---------- Abas ---------- */
@@ -373,6 +477,7 @@
     if (aba === 'conta') carregarFixas();
     if (aba === 'cartao') carregarFatura();
     if (aba === 'pend') carregarPendentes();
+    if (aba === 'lancar') carregarHist();
     window.scrollTo(0, 0);
   }
 
@@ -469,22 +574,23 @@
     r.onerror = function (e) { erro = e.error || 'erro'; };
     r.onend = function () {
       REC = null;
-      $('btnVoz').classList.remove('ouvindo'); $('btnVozTxt').textContent = 'Falar lançamento';
+      $('btnVoz').classList.remove('ouvindo'); $('btnVozTxt').textContent = 'Toque para falar';
       var t = $('vTexto').value.trim();
       if (erro === 'not-allowed' || erro === 'service-not-allowed') return ditarNoTeclado('O microfone não foi liberado para o app. ');
       if (!t) {
         if (erro && erro !== 'no-speech' && erro !== 'aborted') return ditarNoTeclado('');
-        return mostrar('erro', 'Não ouvi nada. Toque em "Falar lançamento" e fale de novo.');
+        return mostrar('erro', 'Não ouvi nada. Toque no microfone e fale de novo.');
       }
       lancarVoz();
     };
     try { r.start(); } catch (e) {
       REC = null;
-      $('btnVoz').classList.remove('ouvindo'); $('btnVozTxt').textContent = 'Falar lançamento';
+      $('btnVoz').classList.remove('ouvindo'); $('btnVozTxt').textContent = 'Toque para falar';
       ditarNoTeclado('');
     }
   }
   function ditarNoTeclado(prefixo) {
+    abrirPainel('digitar', true);
     $('vTexto').focus();
     mostrar('erro', prefixo + 'Use o microfone do teclado: toque nele, fale o lançamento e depois em Lançar.');
   }
@@ -688,7 +794,40 @@
       mostrar('ok', esc(r.texto) + (r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''));
       if (!$('aba-conta').classList.contains('oculto')) carregarFixas();
       if (!$('aba-cartao').classList.contains('oculto')) carregarFatura();
+      carregarHist();
     }).catch(function (e) { mostrar('erro', esc(e.message)); });
+  }
+
+  /* ---------- Aba Lançar: painéis e últimos lançamentos ---------- */
+  var PAINEL = '';
+  function abrirPainel(qual, manter) {
+    PAINEL = (PAINEL === qual && !manter) ? '' : qual;
+    $('painelDigitar').classList.toggle('oculto', PAINEL !== 'digitar');
+    $('painelForm').classList.toggle('oculto', PAINEL !== 'form');
+    $('pDigitar').classList.toggle('ativo', PAINEL === 'digitar');
+    $('pForm').classList.toggle('ativo', PAINEL === 'form');
+  }
+  function fecharPaineis() { if (PAINEL) abrirPainel(PAINEL); }
+  function quandoTxt(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '';
+    var h = new Date(); h.setHours(0, 0, 0, 0);
+    var d0 = new Date(d); d0.setHours(0, 0, 0, 0);
+    var dias = Math.round((h - d0) / 864e5);
+    return dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+  }
+  function carregarHist() {
+    chamar('appHistorico', PIN).then(function (lista) {
+      var linhas = (lista || []).slice(0, 6).map(function (x) {
+        return '<div class="it"><span>' + esc(x.nome) + ' <small>· ' + esc(x.meio) + ' · ' + quandoTxt(x.quando) + '</small></span>' +
+          '<span>' + (x.valor != null ? moeda(x.valor) : '') + '</span></div>';
+      });
+      if (!linhas.length) linhas.push('<div class="it"><small>Nenhum lançamento ainda.</small></div>');
+      if (lista && lista.length && lista[0].desfazivel) {
+        linhas.push('<div class="it" onclick="desfazer()" style="cursor:pointer"><span class="desf">Desfazer o último</span>' +
+          '<span style="color:var(--azul)">↶</span></div>');
+      }
+      $('hist').innerHTML = linhas.join('');
+    }).catch(function () { $('hist').innerHTML = '<div class="it"><small>Não consegui carregar.</small></div>'; });
   }
 
   /* ---------- Resumo ---------- */

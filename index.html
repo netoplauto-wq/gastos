@@ -416,6 +416,15 @@
   function iniciar() {
     PIN = ler('pinGastos');
     var faceAtivo = ler('faceGastos') === '1';
+    // Usado há menos de 1 hora: entra direto, sem pedir o Face ID de novo.
+    if (TEM_FACE && faceAtivo && PIN && usoRecente()) {
+      chamar('appEntrar', PIN).then(abrirApp).catch(function () {
+        $('telaSenha').classList.remove('oculto');
+        $('blocoFace').classList.remove('oculto'); $('blocoSenha').classList.add('oculto');
+        entrarFace(true);
+      });
+      return;
+    }
     if (TEM_FACE && (faceAtivo || !PIN)) {
       $('telaSenha').classList.remove('oculto');
       if (faceAtivo || !PIN) { $('blocoFace').classList.remove('oculto'); $('blocoSenha').classList.add('oculto'); }
@@ -428,6 +437,16 @@
       $('telaSenha').classList.remove('oculto');
     });
   }
+  var JANELA_FACE = 60 * 60 * 1000;
+  function marcarUso() { guardar('ultimoUso', String(Date.now())); }
+  function usoRecente() { var u = Number(ler('ultimoUso')) || 0; return Date.now() - u < JANELA_FACE; }
+  // Ao voltar para o app depois de 1 hora parado, pede o Face ID de novo.
+  document.addEventListener('visibilitychange', function () {
+    if (!TEM_FACE || ler('faceGastos') !== '1' || !$('telaSenha').classList.contains('oculto')) return;
+    if (document.visibilityState === 'hidden') marcarUso();
+    else if (!usoRecente()) location.reload();
+    else marcarUso();
+  });
   function mostrarSenha() {
     $('blocoFace').classList.add('oculto'); $('blocoSenha').classList.remove('oculto'); $('pin').focus();
   }
@@ -484,6 +503,7 @@
     }).catch(function (e) { $('erroSenha').textContent = e.message; });
   }
   function abrirApp(r) {
+    marcarUso();
     CATS = r.categorias; HOJE = r.hoje;
     var opts = '<option value="">Escolha…</option>' + CATS.map(function (c) {
       return '<option>' + esc(c) + '</option>';

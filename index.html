@@ -31,6 +31,18 @@
   nav { display: flex; gap: 4px; overflow-x: auto; }
   nav button { flex: 1; background: transparent; border: 0; color: var(--sub); padding: 10px 3px 12px;
     font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
+  .desl-caixa { position: relative; overflow: hidden; }
+  .desl-btn { position: absolute; right: 0; top: 0; bottom: 0; width: 88px; border: 0; background: #b3403a; color: #fff;
+    font-size: 15px; font-weight: 600; }
+  .desl { position: relative; background: var(--card); transition: transform .2s ease; touch-action: pan-y; }
+  .desl.arrastando { transition: none; }
+  .rlin { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+  .rlin:last-child { border-bottom: 0; }
+  .rlin .corpo { flex: 1; min-width: 0; }
+  .rlin .nomef { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rval { font-weight: 600; text-align: right; white-space: nowrap; }
+  .ponto { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e5534b;
+    margin-left: 3px; vertical-align: top; position: relative; top: 1px; }
   nav button.ativo { color: var(--txt); border-bottom-color: var(--azul); font-weight: 600; }
   main { padding: 14px 14px 90px; max-width: 560px; margin: 0 auto; }
   .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
@@ -146,6 +158,7 @@
   .lanc:active { opacity: .7; }
   .folha-fundo { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 30; display: flex; align-items: flex-end; }
   .folha { background: var(--card); width: 100%; border-radius: 18px 18px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .btn.perigo { background: var(--vermelho-claro); color: var(--vermelho); }
   .folha .puxador { width: 40px; height: 4px; border-radius: 2px; background: var(--borda); margin: 0 auto 14px; }
 </style>
 </head>
@@ -177,7 +190,7 @@
       <button data-aba="conta">Conta</button>
       <button data-aba="cartao">Cartão</button>
       <button data-aba="resumo">Resumo</button>
-      <button data-aba="pend">Pendentes</button>
+      <button data-aba="pend">Pendentes<span id="pendPonto" class="ponto oculto" aria-label="há pendentes"></span></button>
     </nav>
   </header>
   <main>
@@ -200,7 +213,7 @@
       <div class="card">
         <label for="vTexto">Lançamento rápido: fale ou escreva</label>
         <input id="vTexto" placeholder="Ex.: 35 reais na padaria" autocomplete="off" enterkeyhint="send">
-        <div class="dica">Vai para a conta corrente. Despesa programada é reconhecida pelo nome ou número ("paguei o condomínio", "paguei número 20"); o resto entra em Despesas Extras. Para o cartão, diga "no cartão". "Recebi..." vira receita.</div>
+        <div class="dica">Vai para a conta corrente. Despesa programada é reconhecida pelo nome ("paguei o condomínio"); o resto entra em Despesas Extras. Para o cartão, diga "no cartão". "Recebi..." vira receita.</div>
         <button id="vBtn" class="btn" onclick="lancarVoz()">Lançar</button>
       </div>
       </div>
@@ -257,7 +270,7 @@
       </div>
       <div class="card">
         <h3>Despesas programadas</h3>
-        <div class="dica" style="margin-top:0">Também por voz: "paguei número 20" ou "paguei o condomínio, 1.800".</div>
+        <div class="dica" style="margin-top:0">Também por voz: "paguei o condomínio, 1.800".</div>
         <div id="fLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
@@ -317,6 +330,25 @@
           <button class="btn sec" style="flex:1" onclick="fecharEdicao()">Cancelar</button>
           <button id="eBtn" class="btn" style="flex:2" onclick="salvarEdicao()">Salvar</button>
         </div>
+      </div>
+    </div>
+
+    <div id="folhaExtra" class="folha-fundo oculto" onclick="if(event.target===this)fecharExtra()">
+      <div class="folha">
+        <div class="puxador"></div>
+        <div class="tot" style="padding:0"><b style="font-size:17px">Editar despesa extra</b></div>
+        <div id="xInfo" class="dica" style="margin-top:2px"></div>
+        <label for="xNome">Descrição</label>
+        <input id="xNome" autocomplete="off">
+        <div style="display:flex;gap:8px">
+          <div style="flex:2"><label for="xValor">Valor</label><input id="xValor" inputmode="decimal" autocomplete="off"></div>
+          <div style="flex:1"><label for="xDia">Dia</label><input id="xDia" inputmode="numeric" maxlength="2" autocomplete="off"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn sec" style="flex:1" onclick="fecharExtra()">Cancelar</button>
+          <button id="xBtn" class="btn" style="flex:2" onclick="salvarExtra()">Salvar</button>
+        </div>
+        <button id="xExcluir" class="btn perigo" style="margin-top:8px" onclick="excluirExtra()">Excluir lançamento</button>
       </div>
     </div>
 
@@ -513,6 +545,7 @@
     $('app').classList.remove('oculto');
     carregarHist();
     oferecerFace();
+    atualizarSinal();
   }
 
   /* ---------- Abas ---------- */
@@ -532,6 +565,7 @@
     if (aba === 'cartao') carregarFatura();
     if (aba === 'pend') carregarPendentes();
     if (aba === 'lancar') carregarHist();
+    if (aba !== 'pend') atualizarSinal();
     window.scrollTo(0, 0);
   }
 
@@ -540,7 +574,7 @@
   var toque = null;
   document.addEventListener('touchstart', function (e) {
     var alvo = e.target;
-    if (e.touches.length !== 1 || (alvo.closest && alvo.closest('input, select, textarea, .seg, nav, .folha-fundo'))) { toque = null; return; }
+    if (e.touches.length !== 1 || (alvo.closest && alvo.closest('input, select, textarea, .seg, nav, .folha-fundo, .desl-caixa'))) { toque = null; return; }
     toque = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
   }, { passive: true });
   document.addEventListener('touchend', function (e) {
@@ -613,12 +647,21 @@
   function falar() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return ditarNoTeclado('');
-    if (REC) { REC.stop(); return; }
+    // Segundo toque: encerra a escuta na hora e lança o que já foi ouvido.
+    if (REC) {
+      var r0 = REC; REC = null;
+      r0.onresult = null; r0.onerror = null; r0.onend = null;
+      try { r0.abort(); } catch (e) { }
+      $('btnVoz').classList.remove('ouvindo'); $('btnVozTxt').textContent = 'Toque para falar';
+      if ($('vTexto').value.trim()) lancarVoz();
+      else mostrar('erro', 'Não ouvi nada. Toque no microfone e fale de novo.');
+      return;
+    }
     var r = new SR(), erro = '';
     REC = r;
     r.lang = 'pt-BR'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
     $('vTexto').value = '';
-    $('btnVoz').classList.add('ouvindo'); $('btnVozTxt').textContent = 'Ouvindo… toque para parar';
+    $('btnVoz').classList.add('ouvindo'); $('btnVozTxt').textContent = 'Ouvindo… toque para lançar';
     mostrar('ok', 'Pode falar. Ex.: "35 reais na padaria".');
     r.onresult = function (e) {
       var t = '';
@@ -724,11 +767,12 @@
       }
       var ext = r.extras || [];
       var extReal = ext.reduce(function (s, x) { return s + x.real; }, 0);
+      EXTRAS = ext.map(function (x) { return { r: x.r, nome: x.nome, dia: x.venc, valor: x.real, ano: r.ano, mes: r.mes, aba: r.titulo }; });
       $('extLista').innerHTML = ext.length
-        ? ext.map(function (x) {
-            return '<div class="tot"><span>' + esc(x.nome) +
+        ? ext.map(function (x, i) {
+            return deslizavel('<div class="tot lanc" onclick="editarExtra(' + i + ')"><span>' + esc(x.nome) +
               (x.venc ? '<span class="dica" style="display:block;margin:2px 0 0">dia ' + esc(x.venc) + '</span>' : '') +
-              '</span><span>' + moeda(x.real) + '</span></div>';
+              '</span><span>' + moeda(x.real) + '</span></div>', 'extra', i);
           }).join('') +
           '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(extReal) + '</b></span></div>'
         : '<div class="vazio">Nenhuma despesa extra neste mês.</div>';
@@ -758,8 +802,8 @@
         var dia = parseInt(it.venc, 10);
         var bloco = '<div class="dtv' + (!it.pago && it.secao !== 'auto' && !it.programado && estaVencida(it, deslocFixas) ? ' atraso' : '') + '">' +
           '<div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
-        return '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf">' + bloco +
-          '<div class="corpo"><div class="nomef">' + (it.numero ? '<span class="cod">Cód. ' + it.numero + '</span>' : '') + esc(it.nome) + '</div>' +
+        var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf">' + bloco +
+          '<div class="corpo"><div class="nomef">' + esc(it.nome) + '</div>' +
           etiqueta(it) + '<div class="s">' + qual + '</div></div>' +
           '<span class="botoes">' + botoes + '</span></div>' +
           '<div id="fp' + i + '" class="pagar oculto">' +
@@ -768,6 +812,8 @@
             '<div class="linha2"><div><button class="btn sec" onclick="fecharPagar(' + i + ')">Cancelar</button></div>' +
             '<div><button class="btn" id="fb' + i + '" onclick="confirmarFixa(' + i + ')">Confirmar</button></div></div></div>' +
           '</div>';
+        if (it.ligada || !it.numero) return htmlFixa;
+        return it.pago ? deslizavel(htmlFixa, 'despagar', i, 'Desfazer pago') : deslizavel(htmlFixa, 'fixa', i, 'Tirar do mês');
       }).join('');
     }).catch(function (e) { $('fLista').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
@@ -780,7 +826,7 @@
   function etiqueta(it) {
     if (it.pago) return '<span class="etq pago">✓ Pago em ' + esc(String(it.pagoEm || '').slice(0, 5)) + '</span>';
     if (it.secao === 'auto') return '<span class="etq auto">Débito automático</span>';
-    if (it.programado) return '<span class="etq prog">Programado p/ ' + esc(it.programado.slice(0, 5)) + '</span>';
+    if (it.programado) return '<span class="etq prog">Programado p/ ' + esc(it.programado.slice(0, 5)) + (it.valorProg ? ' · ' + moeda(it.valorProg) : '') + '</span>';
     if (estaVencida(it, deslocFixas)) return '<span class="etq venc">Vencida · a programar</span>';
     return '<span class="etq aprog">A programar</span>';
   }
@@ -797,11 +843,12 @@
     var it = FIXAS.itens[i];
     MODO_FIXA[i] = modo;
     $('fp' + i).classList.remove('oculto');
-    $('fvc' + i).classList.toggle('oculto', modo === 'programar');
     if (modo === 'programar') {
       var v = dataVenc(it), base = it.programado || (v ? v + '/' + FIXAS.ano : '');
       var m = base.match(/(\d{2})\/(\d{2})\/(\d{4})/);
       $('fd' + i).value = m ? m[3] + '-' + m[2] + '-' + m[1] : HOJE;
+      $('fv' + i).value = moeda(it.valorProg || (it.ligada ? it.realizado : it.previsto)).replace('R$ ', '');
+      $('fv' + i).focus();
     } else {
       $('fd' + i).value = HOJE;
     }
@@ -814,9 +861,10 @@
   }
   function programarFixa(i) {
     var it = FIXAS.itens[i];
-    var d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, data: $('fd' + i).value };
+    var d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, data: $('fd' + i).value, valor: numero($('fv' + i).value) };
     if (!it.numero) return mostrar('erro', 'Essa despesa ainda não tem número. Me avise para eu numerar.');
     if (!d.data) return mostrar('erro', 'Informe a data programada.');
+    if (!(d.valor > 0)) return mostrar('erro', 'Informe o valor programado.');
     $('fb' + i).disabled = true; $('fb' + i).textContent = 'Salvando…';
     chamar('appProgramarFixa', PIN, d).then(function (r) {
       mostrar('ok', esc(r.texto), true);
@@ -920,15 +968,32 @@
           (c.prev > 0 ? ' de ' + moeda(c.prev) : '') + '</span></div>' +
           '<div class="barra"><div class="' + cls + '" style="width:' + Math.min(100, Math.round(p * 100)) + '%"></div></div></div>';
       }).join('');
-      var fixas = r.aPagar.length
-        ? ordemVencimento(r.aPagar).map(function (i) {
-            var x = r.aPagar[i], atraso = estaVencida(x, deslocConta);
-            return '<div class="tot"><span>' + (x.numero ? '<span class="num">' + x.numero + '</span>' : '') + esc(x.nome) +
-              (x.venc ? '<span class="dica' + (atraso && !x.programado && x.secao !== 'auto' ? ' venc-atraso' : '') + '" style="display:block;margin:2px 0 0">' +
-                (x.secao === 'auto' ? 'débito automático · dia ' + esc(x.venc) : x.programado ? 'programado p/ ' + esc(x.programado.slice(0, 5)) : (atraso ? 'Vencida dia ' : 'a programar · venc. ') + esc(x.venc)) +
-                '</span>' : '') + '</span><span>' + moeda(x.previsto) + '</span></div>';
-          }).join('')
-        : '<div class="vazio" style="padding:8px 0">Todas as despesas programadas estão marcadas como pagas.</div>';
+      // Lista com a data em destaque: a pagar por vencimento, pagas no fim.
+      var mesCurto = MESES_CURTOS[r.mes] || '';
+      var caixaData = function (venc, vermelho) {
+        var dia = parseInt(venc, 10);
+        return '<div class="dtv' + (vermelho ? ' atraso' : '') + '"><div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + mesCurto + '</div></div>';
+      };
+      var linhaR = function (caixa, nome, etq, valor) {
+        return '<div class="rlin">' + caixa + '<div class="corpo"><div class="nomef">' + esc(nome) + '</div>' + etq + '</div>' +
+          '<div class="rval">' + moeda(valor) + '</div></div>';
+      };
+      var aPagarHtml = ordemVencimento(r.aPagar).map(function (i) {
+        var x = r.aPagar[i], atraso = estaVencida(x, deslocConta) && !x.programado && x.secao !== 'auto';
+        var etq = atraso ? '<span class="etq venc">Vencida</span>'
+          : x.secao === 'auto' ? '<span class="etq auto">Débito automático</span>'
+          : x.programado ? '<span class="etq prog">Programado p/ ' + esc(x.programado.slice(0, 5)) + '</span>'
+          : '<span class="etq aprog">A programar</span>';
+        return linhaR(caixaData(x.venc, atraso), x.nome, etq, x.valorProg || x.previsto);
+      }).join('');
+      var pagasHtml = (r.pagas || []).slice().sort(function (a, b) { return (parseInt(a.venc, 10) || 99) - (parseInt(b.venc, 10) || 99); })
+        .map(function (x) {
+          return linhaR(caixaData(x.venc, false), x.nome, '<span class="etq pago">✓ Pago' + (x.pagoEm ? ' em ' + esc(x.pagoEm.slice(0, 5)) : '') + '</span>', x.valor);
+        }).join('');
+      var fixas = (aPagarHtml || pagasHtml)
+        ? aPagarHtml + pagasHtml
+        : '<div class="vazio" style="padding:8px 0">Nenhuma despesa programada neste mês.</div>';
+      var pctPagas = r.fixasTotal ? Math.round(100 * r.fixasPagas / r.fixasTotal) : 0;
       $('rConteudo').innerHTML =
         '<div class="card">' +
           linhaTot('Receitas', r.receitas) + linhaTot('Despesas', r.despesas) +
@@ -936,12 +1001,106 @@
             '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(saldo.prev) + '</span></span></div>' : '') +
           '<div class="dica">Valores da aba "Orçam." do mês. Nas despesas programadas, a planilha já traz o previsto como realizado até você lançar o valor pago.</div>' +
         '</div>' +
-        '<div class="card">' + secoes + '</div>' +
-        '<div class="card"><h3>Despesas programadas: ' + r.fixasPagas + ' de ' + r.fixasTotal + ' pagas</h3>' +
-          (r.aPagar.length ? '<div class="dica" style="margin-top:0">Faltam ' + moeda(r.aPagarTotal) + ' (previsto; no Mastercard, a fatura atual)</div>' : '') +
+        '<div class="card"><h3>Despesas programadas</h3>' +
+          '<div class="dica" style="margin-top:2px">' + r.fixasPagas + ' de ' + r.fixasTotal + ' pagas' + (r.aPagar.length ? ' · faltam ' + moeda(r.aPagarTotal) : '') + '</div>' +
+          '<div class="barra" style="margin:10px 0 4px"><div style="width:' + pctPagas + '%"></div></div>' +
           fixas + '</div>';
     }).catch(function (e) { $('rConteudo').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
+  /* ---------- Despesas extras: lista, edição e exclusão ---------- */
+  var EXTRAS = [], EXTRA = null;
+  /* ---------- Arrastar para a esquerda: botão Excluir ---------- */
+  var DESL = { el: null }, ABERTO = null;
+  function deslizavel(html, tipo, i, rotulo) {
+    return '<div class="desl-caixa"><button class="desl-btn" onclick="excluirDesl(\'' + tipo + '\',' + i + ',this)">' + (rotulo || 'Excluir') + '</button>' +
+      '<div class="desl">' + html + '</div></div>';
+  }
+  function fecharDesl() { if (ABERTO) { ABERTO.style.transform = ''; ABERTO = null; } }
+  document.addEventListener('touchstart', function (e) {
+    var d = e.target.closest && e.target.closest('.desl');
+    if (!d || e.touches.length !== 1) { DESL = { el: null }; if (ABERTO && !(e.target.closest && e.target.closest('.desl-btn'))) fecharDesl(); return; }
+    if (ABERTO && ABERTO !== d) fecharDesl();
+    DESL = { el: d, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, modo: '', base: d === ABERTO ? -88 : 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    var s = DESL; if (!s.el) return;
+    var dx = e.touches[0].clientX - s.x0, dy = e.touches[0].clientY - s.y0;
+    if (!s.modo) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      s.modo = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+      if (s.modo === 'h') s.el.classList.add('arrastando');
+    }
+    if (s.modo !== 'h') return;
+    s.dx = dx;
+    s.el.style.transform = 'translateX(' + Math.max(-110, Math.min(0, s.base + dx)) + 'px)';
+  }, { passive: true });
+  document.addEventListener('touchend', function () {
+    var s = DESL; DESL = { el: null };
+    if (!s.el || s.modo !== 'h') return;
+    s.el.classList.remove('arrastando');
+    if (s.base + s.dx < -44) { s.el.style.transform = 'translateX(-88px)'; ABERTO = s.el; }
+    else { s.el.style.transform = ''; if (ABERTO === s.el) ABERTO = null; }
+    s.el.dataset.arrastou = '1';
+    setTimeout(function () { delete s.el.dataset.arrastou; }, 350);
+  }, { passive: true });
+  // Toque depois de arrastar, ou com uma linha aberta, só fecha (não abre a edição).
+  document.addEventListener('click', function (e) {
+    var d = e.target.closest && e.target.closest('.desl');
+    if (d && d.dataset.arrastou) { e.stopPropagation(); e.preventDefault(); return; }
+    if (ABERTO && !(e.target.closest && e.target.closest('.desl-btn'))) { fecharDesl(); e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  function excluirDesl(tipo, i, botao) {
+    var p, depois;
+    if (tipo === 'cartao') {
+      var x = LISTA[i]; if (!x) return;
+      p = chamar('appExcluirCartao', PIN, { ano: x.ano, mesNum: x.mesNum, r: x.r, c: x.c, nome: x.nome });
+      depois = function () { if (ESCOPO === 'todas' && normal($('busca').value).length >= 2) buscarTodas(); else carregarFatura(); };
+    } else if (tipo === 'extra') {
+      var y = EXTRAS[i]; if (!y) return;
+      p = chamar('appEditarExtra', PIN, { ano: y.ano, mes: y.mes, r: y.r, nome: y.nome, excluir: true });
+      depois = carregarFixas;
+    } else {
+      var it = FIXAS.itens[i]; if (!it) return;
+      p = chamar(tipo === 'despagar' ? 'appDesmarcarFixa' : 'appSemCobrancaFixa', PIN, { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero });
+      depois = carregarFixas;
+    }
+    botao.disabled = true; botao.textContent = '…';
+    p.then(function (r) { ABERTO = null; mostrar('ok', esc(r.texto)); depois(); })
+      .catch(function (e) { mostrar('erro', esc(e.message)); fecharDesl(); botao.disabled = false; botao.textContent = tipo === 'fixa' ? 'Tirar do mês' : tipo === 'despagar' ? 'Desfazer pago' : 'Excluir'; });
+  }
+
+  function editarExtra(i) {
+    var x = EXTRAS[i]; if (!x) return;
+    EXTRA = x;
+    $('xInfo').textContent = 'Orçam. ' + x.aba;
+    $('xNome').value = x.nome;
+    $('xValor').value = x.valor.toFixed(2).replace('.', ',');
+    $('xDia').value = x.dia;
+    $('xExcluir').textContent = 'Excluir lançamento'; $('xExcluir').dataset.confirma = '';
+    $('folhaExtra').classList.remove('oculto');
+  }
+  function fecharExtra() { $('folhaExtra').classList.add('oculto'); EXTRA = null; }
+  function enviarExtra(dados, botao, rotulo) {
+    var x = EXTRA; if (!x) return;
+    botao.disabled = true; botao.textContent = rotulo;
+    var d = { ano: x.ano, mes: x.mes, r: x.r, nome: x.nome };
+    for (var k in dados) d[k] = dados[k];
+    chamar('appEditarExtra', PIN, d).then(function (r) {
+      fecharExtra(); mostrar('ok', esc(r.texto)); carregarFixas();
+    }).catch(function (e) { mostrar('erro', esc(e.message)); fecharExtra(); })
+      .then(function () { $('xBtn').disabled = false; $('xBtn').textContent = 'Salvar'; $('xExcluir').disabled = false; });
+  }
+  function salvarExtra() {
+    var nome = $('xNome').value.trim(), valor = numero($('xValor').value), dia = $('xDia').value.trim();
+    if (!nome || !(valor > 0)) return;
+    enviarExtra({ novoNome: nome, novoValor: valor, novoDia: dia }, $('xBtn'), 'Salvando…');
+  }
+  function excluirExtra() {
+    var b = $('xExcluir');
+    if (!b.dataset.confirma) { b.dataset.confirma = '1'; b.textContent = 'Toque de novo para excluir'; return; }
+    enviarExtra({ excluir: true }, b, 'Excluindo…');
+  }
+
   function carregarResumo() {
     if (tipoResumo === 'conta') return carregarResumoConta();
     $('rTitulo').textContent = '…';
@@ -1077,8 +1236,8 @@
   function normal(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
   function linhaLanc(x, i, comCat, comFatura) {
     var info = [x.data, x.parc ? 'parcela ' + x.parc : '', comCat ? x.cat : '', comFatura ? 'fatura ' + x.fatura : ''].filter(Boolean).join(' · ');
-    return '<div class="tot lanc" onclick="editarItem(' + i + ')" style="border-bottom:1px solid var(--linha);padding:8px 0"><span>' + esc(x.nome) +
-      '<span class="dica" style="display:block;margin:2px 0 0">' + esc(info) + '</span></span><span>' + moeda(x.valor) + '</span></div>';
+    return deslizavel('<div class="tot lanc" onclick="editarItem(' + i + ')" style="border-bottom:1px solid var(--linha);padding:8px 0"><span>' + esc(x.nome) +
+      '<span class="dica" style="display:block;margin:2px 0 0">' + esc(info) + '</span></span><span>' + moeda(x.valor) + '</span></div>', 'cartao', i);
   }
   $('busca').addEventListener('input', function () {
     clearTimeout(tBusca);
@@ -1135,15 +1294,25 @@
   }
 
   /* ---------- Pendentes ---------- */
+  // Sinal vermelho na aba Pendentes quando há algo esperando lançamento.
+  function sinalPend(n) { $('pendPonto').classList.toggle('oculto', !n); }
+  function atualizarSinal() {
+    if (!PIN) return;
+    chamar('appPendentes', PIN).then(function (l) { sinalPend(l.length); }).catch(function () { });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && !$('app').classList.contains('oculto')) atualizarSinal();
+  });
   function carregarPendentes() {
     $('pLista').innerHTML = '<div class="vazio">Carregando…</div>';
     chamar('appPendentes', PIN).then(function (lista) {
+      sinalPend(lista.length);
       if (!lista.length) { $('pLista').innerHTML = '<div class="card vazio">Nada pendente.</div>'; return; }
       window.__pend = lista;
       $('pLista').innerHTML = lista.map(function (p, i) {
         if (p.tipo === 'fixa') {
           var op = '<select id="pf' + i + '">' + p.opcoes.map(function (o) {
-            return '<option value="' + o.numero + '">' + (o.sugerida ? '★ ' : '') + o.numero + ' · ' + esc(o.nome) + ' (' + moeda(o.previsto) + ')</option>';
+            return '<option value="' + o.numero + '">' + (o.sugerida ? '★ ' : '') + esc(o.nome) + ' (' + moeda(o.previsto) + ')</option>';
           }).join('') + '</select>';
           return '<div class="card pend"><div class="t">Voz: "' + esc(p.texto) + '"' + (p.valor ? ' · ' + moeda(p.valor) : '') + '</div>' +
             '<div class="s">' + esc(p.data) + ' · ' + esc(p.motivo) + '</div>' + op +

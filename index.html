@@ -103,6 +103,10 @@
   .fixa .topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
   .fixa .s { font-size: 13px; color: var(--sub); margin-top: 3px; }
   .fixa .s.pago { color: var(--verde); }
+  .fixa .dif { font-size: 12px; margin-top: 2px; font-weight: 600; }
+  .fixa .dif.acima { color: var(--vermelho); }
+  .fixa .dif.abaixo { color: var(--verde); }
+  .fixa .dif.igual { color: var(--sub); font-weight: 400; }
   .fixa .s.vencida, .venc-atraso { color: var(--vermelho); font-weight: 600; }
   .num { display: inline-block; min-width: 28px; text-align: center; background: var(--azul-claro); color: #D0D8DE;
     border-radius: 6px; padding: 2px 6px; font-weight: 700; font-size: 14px; margin-right: 6px; }
@@ -580,22 +584,31 @@
 
   /* Arrastar para a esquerda ou direita troca de aba. */
   var ABAS = ['lancar', 'conta', 'cartao', 'resumo', 'pend'];
-  var toque = null;
-  document.addEventListener('touchstart', function (e) {
-    var alvo = e.target;
-    if (e.touches.length !== 1 || (alvo.closest && alvo.closest('input, select, textarea, .seg, nav, .folha-fundo, .desl-caixa'))) { toque = null; return; }
-    toque = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
-  }, { passive: true });
-  document.addEventListener('touchend', function (e) {
-    if (!toque || $('app').classList.contains('oculto')) return;
-    var dx = e.changedTouches[0].clientX - toque.x, dy = e.changedTouches[0].clientY - toque.y;
-    var rapido = Date.now() - toque.t < 700;
-    toque = null;
-    if (!rapido || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-    var atual = ABAS.filter(function (a) { return !$('aba-' + a).classList.contains('oculto'); })[0];
-    var i = ABAS.indexOf(atual) + (dx < 0 ? 1 : -1);
-    if (i >= 0 && i < ABAS.length) irPara(ABAS[i]);
-  }, { passive: true });
+  /* Arrastar a mensagem do topo para a esquerda apaga a mensagem. */
+  (function () {
+    var m = $('msg'), x0 = null, y0 = 0, dx = 0, horiz = null;
+    m.addEventListener('touchstart', function (e) {
+      if (!m.firstChild || e.touches.length !== 1 || (e.target.closest && e.target.closest('a, button'))) { x0 = null; return; }
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = null;
+      m.style.transition = 'none';
+    }, { passive: true });
+    m.addEventListener('touchmove', function (e) {
+      if (x0 === null) return;
+      var ddx = e.touches[0].clientX - x0, ddy = e.touches[0].clientY - y0;
+      if (horiz === null && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) horiz = Math.abs(ddx) > Math.abs(ddy);
+      if (!horiz) return;
+      dx = Math.min(0, ddx);
+      m.style.transform = 'translateX(' + dx + 'px)'; m.style.opacity = String(1 + dx / 300);
+    }, { passive: true });
+    m.addEventListener('touchend', function () {
+      if (x0 === null) return;
+      x0 = null; m.style.transition = 'transform .2s, opacity .2s';
+      if (dx < -90) {
+        m.style.transform = 'translateX(-110%)'; m.style.opacity = '0';
+        setTimeout(function () { limparMsg(); m.style.transition = 'none'; m.style.transform = ''; m.style.opacity = ''; }, 200);
+      } else { m.style.transform = ''; m.style.opacity = ''; }
+    }, { passive: true });
+  })();
 
   /* ---------- Cartão ---------- */
   var ultimaSugestao = '';
@@ -821,14 +834,16 @@
       $('fLista').innerHTML = ordemVencimento(r.itens).map(function (i) {
         var it = r.itens[i];
         var ref = it.ligada ? it.realizado : it.previsto;
-        var qual = it.pago ? 'pago ' + moeda(it.realizado)
+        var efetivo = it.pago ? it.realizado : it.valorProg;
+        var qual = (it.pago || it.valorProg) && !it.ligada ? 'previsto ' + moeda(it.previsto)
+          : it.pago ? 'pago ' + moeda(it.realizado)
           : it.ligada ? 'fatura atual ' + moeda(it.realizado) + ' · orçado ' + moeda(it.previsto) : 'previsto ' + moeda(it.previsto);
         var dia = parseInt(it.venc, 10);
         var bloco = '<div class="dtv' + (!it.pago && it.secao !== 'auto' && !it.programado && estaVencida(it, deslocFixas) ? ' atraso' : '') + '">' +
           '<div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
         var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf">' + bloco +
           '<div class="corpo"><div class="nomef">' + esc(it.nome) + '</div>' +
-          etiqueta(it) + '<div class="s">' + qual + '</div></div>' +
+          etiqueta(it) + '<div class="s">' + qual + '</div>' + difFixa(it, efetivo) + '</div>' +
           '<div class="rval">' + moeda(it.pago ? it.realizado : (it.valorProg || ref)) + '</div></div>' +
           '<div id="fp' + i + '" class="pagar oculto">' +
             '<div class="linha2"><div id="fvc' + i + '"><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
@@ -856,6 +871,13 @@
     return dia ? ('0' + dia).slice(-2) + '/' + ('0' + (FIXAS.mes + 1)).slice(-2) : '';
   }
   var MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+  function difFixa(it, efetivo) {
+    if (it.ligada || !efetivo || !it.previsto) return '';
+    var d = Math.round((efetivo - it.previsto) * 100) / 100;
+    if (Math.abs(d) < 0.01) return '<div class="dif igual">igual ao previsto</div>';
+    return '<div class="dif ' + (d > 0 ? 'acima' : 'abaixo') + '">' + (d > 0 ? '▲ ' : '▼ ') + moeda(Math.abs(d)) +
+      (d > 0 ? ' acima' : ' abaixo') + '</div>';
+  }
   function etiqueta(it) {
     if (it.pago) return '<span class="etq pago">✓ Pago em ' + esc(String(it.pagoEm || '').slice(0, 5)) + '</span>';
     if (it.programado) return '<span class="etq prog">Programado p/ ' + esc(it.programado.slice(0, 5)) + (it.secao === 'auto' ? ' · débito aut.' : '') + '</span>';

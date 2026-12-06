@@ -287,7 +287,11 @@
           <input id="recNome" placeholder="Ex.: Reembolso, Salário" autocomplete="off">
           <label for="recData">Data</label>
           <input id="recData" type="date">
-          <div class="dica">Entra em Total de Receitas da aba "Orçam." do mês da data.</div>
+          <div id="recRefCx" class="oculto">
+            <label for="recRef">Referente a</label>
+            <select id="recRef"></select>
+          </div>
+          <div class="dica" id="recDica">Entra em Total de Receitas da aba "Orçam." do mês da data.</div>
           <button id="recBtn" class="btn" onclick="lancarReceita()">Lançar receita</button>
         </div>
       </div>
@@ -721,14 +725,33 @@
     }).catch(function (e) { mostrar('erro', esc(e.message)); })
       .then(function () { $('tBtn').disabled = false; $('tBtn').textContent = 'Lançar na conta'; });
   }
+  // Reembolso: escolher o mês de referência (o da fatura que ele cobre), que pode ser o anterior ao recebimento.
+  var MESES_NOME = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  function atualizarRef() {
+    var eReemb = /reembolso/i.test($('recNome').value);
+    $('recRefCx').classList.toggle('oculto', !eReemb);
+    $('recDica').textContent = eReemb ? 'Entra nas receitas do mês de referência, abatendo o reembolso previsto daquele mês.'
+      : 'Entra em Total de Receitas da aba "Orçam." do mês da data.';
+    if (!eReemb) return;
+    var dt = ($('recData').value || HOJE).split('-'), a = Number(dt[0]), m = Number(dt[1]) - 1, atual = $('recRef').value;
+    var ops = [-1, 0].map(function (k) {
+      var mm = m + k, aa = a + Math.floor(mm / 12); mm = ((mm % 12) + 12) % 12;
+      return { v: aa + '-' + ('0' + (mm + 1)).slice(-2), t: MESES_NOME[mm] + '/' + aa };
+    });
+    $('recRef').innerHTML = ops.map(function (o) { return '<option value="' + o.v + '">' + o.t + '</option>'; }).join('');
+    $('recRef').value = ops.some(function (o) { return o.v === atual; }) ? atual : ops[1].v;
+  }
+  $('recNome').addEventListener('input', atualizarRef);
+  $('recData').addEventListener('change', atualizarRef);
   function lancarReceita() {
     var d = { tipo: 'receita', valor: numero($('recValor').value), nome: $('recNome').value.trim(), data: $('recData').value };
+    if (/reembolso/i.test(d.nome) && $('recRef').value) d.ref = $('recRef').value;
     if (!(d.valor > 0)) return mostrar('erro', 'Informe o valor da receita.');
     if (!d.nome) return mostrar('erro', 'Informe a descrição da receita.');
     $('recBtn').disabled = true; $('recBtn').textContent = 'Lançando…';
     chamar('appLancarConta', PIN, d).then(function (r) {
       mostrar('ok', 'Lançado: ' + esc(r.texto), true);
-      $('recValor').value = ''; $('recNome').value = ''; $('recData').value = HOJE;
+      $('recValor').value = ''; $('recNome').value = ''; $('recData').value = HOJE; atualizarRef();
       carregarFixas();
     }).catch(function (e) { mostrar('erro', esc(e.message)); })
       .then(function () { $('recBtn').disabled = false; $('recBtn').textContent = 'Lançar receita'; });

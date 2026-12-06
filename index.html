@@ -32,8 +32,13 @@
   nav button { flex: 1; background: transparent; border: 0; color: var(--sub); padding: 10px 3px 12px;
     font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
   .desl-caixa { position: relative; overflow: hidden; }
-  .desl-btn { position: absolute; right: 0; top: 0; bottom: 0; width: 88px; border: 0; background: #b3403a; color: #fff;
-    font-size: 15px; font-weight: 600; }
+  .desl-fundo { position: absolute; top: 0; bottom: 0; display: none; overflow: hidden; }
+  .desl-fundo.f-dir { right: 0; } .desl-fundo.f-esq { left: 0; }
+  .desl-btn { width: 100%; height: 100%; border: 0; color: #fff; font-size: 15px; font-weight: 600; background: #5a6a7a;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; white-space: nowrap; }
+  .desl-btn small { font-size: 11px; font-weight: 400; opacity: .85; }
+  .desl-btn.perigo { background: #b3403a; } .desl-btn.prog { background: #2f5878; }
+  .desl-btn.alt { background: #5a6a7a; } .desl-btn.pag { background: #2f7a4f; }
   .desl { position: relative; background: var(--card); transition: transform .2s ease; touch-action: pan-y; }
   .desl.arrastando { transition: none; }
   .rlin { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
@@ -270,7 +275,7 @@
       </div>
       <div class="card">
         <h3>Despesas programadas</h3>
-        <div class="dica" style="margin-top:0">Também por voz: "paguei o condomínio, 1.800".</div>
+        <div class="dica" id="fDica" style="margin-top:0">Arraste uma conta para o lado. ← programar ou excluir do mês · → alterar ou pagar.</div>
         <div id="fLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
@@ -811,32 +816,38 @@
           '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(recReal) + '</b>' +
           '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(recPrev) + '</span></span></div>'
         : '<div class="vazio">Nenhuma receita neste mês.</div>';
+      $('fDica').classList.toggle('oculto', !dicaGestos());
       if (!r.itens.length) { $('fLista').innerHTML = '<div class="vazio">Nenhuma despesa programada neste mês.</div>'; return; }
       $('fLista').innerHTML = ordemVencimento(r.itens).map(function (i) {
         var it = r.itens[i];
         var ref = it.ligada ? it.realizado : it.previsto;
         var qual = it.pago ? 'pago ' + moeda(it.realizado)
           : it.ligada ? 'fatura atual ' + moeda(it.realizado) + ' · orçado ' + moeda(it.previsto) : 'previsto ' + moeda(it.previsto);
-        var manual = it.secao === 'manual' && !it.pago;
-        var botoes = it.pago
-          ? '<button class="btn peq sec" id="pb' + i + '" data-rotulo="Corrigir" onclick="abrirPagar(' + i + ',\'pagar\')">Corrigir</button>'
-          : (manual ? '<button class="btn peq sec" id="pp' + i + '" data-rotulo="' + (it.programado ? 'Alterar' : 'Programar') + '" onclick="abrirPagar(' + i + ',\'programar\')">' + (it.programado ? 'Alterar' : 'Programar') + '</button>' : '') +
-            '<button class="btn peq" id="pb' + i + '" data-rotulo="Pagar" onclick="abrirPagar(' + i + ',\'pagar\')">Pagar</button>';
         var dia = parseInt(it.venc, 10);
         var bloco = '<div class="dtv' + (!it.pago && it.secao !== 'auto' && !it.programado && estaVencida(it, deslocFixas) ? ' atraso' : '') + '">' +
           '<div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
         var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf">' + bloco +
           '<div class="corpo"><div class="nomef">' + esc(it.nome) + '</div>' +
           etiqueta(it) + '<div class="s">' + qual + '</div></div>' +
-          '<span class="botoes">' + botoes + '</span></div>' +
+          '<div class="rval">' + moeda(it.pago ? it.realizado : (it.valorProg || ref)) + '</div></div>' +
           '<div id="fp' + i + '" class="pagar oculto">' +
             '<div class="linha2"><div id="fvc' + i + '"><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
             '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +
             '<div class="linha2"><div><button class="btn sec" onclick="fecharPagar(' + i + ')">Cancelar</button></div>' +
             '<div><button class="btn" id="fb' + i + '" onclick="confirmarFixa(' + i + ')">Confirmar</button></div></div></div>' +
           '</div>';
-        if (it.ligada || !it.numero) return htmlFixa;
-        return it.pago ? deslizavel(htmlFixa, 'despagar', i, 'Desfazer pago') : deslizavel(htmlFixa, 'fixa', i, 'Tirar do mês');
+        if (!it.numero) return htmlFixa;
+        var prog = "abrirPagar(" + i + ",'programar')", pag = "abrirPagar(" + i + ",'pagar')", g = {};
+        if (it.pago) {
+          g.Rc = { rot: 'Alterar', sub: 'valor ou data', cls: 'alt', cmd: 'fecharDesl();' + pag };
+          if (!it.ligada) g.Ll = { rot: 'Desfazer pago', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('despagar'," + i + ",this)" };
+        } else {
+          g.Lc = { rot: it.programado ? 'Reprogramar' : 'Programar', cls: 'prog', cmd: 'fecharDesl();' + prog };
+          if (!it.ligada) g.Ll = { rot: 'Excluir do mês', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('fixa'," + i + ",this)" };
+          if (it.programado) g.Rc = { rot: 'Alterar', sub: 'programação', cls: 'alt', cmd: 'fecharDesl();' + prog };
+          g.Rl = { rot: 'Pagar', sub: moeda(it.valorProg || ref) + ' · hoje', cls: 'pag', direto: true, cmd: pag };
+        }
+        return deslizavelG(htmlFixa, g);
       }).join('');
     }).catch(function (e) { $('fLista').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
@@ -848,8 +859,8 @@
   var MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   function etiqueta(it) {
     if (it.pago) return '<span class="etq pago">✓ Pago em ' + esc(String(it.pagoEm || '').slice(0, 5)) + '</span>';
+    if (it.programado) return '<span class="etq prog">Programado p/ ' + esc(it.programado.slice(0, 5)) + (it.secao === 'auto' ? ' · débito aut.' : '') + '</span>';
     if (it.secao === 'auto') return '<span class="etq auto">Débito automático</span>';
-    if (it.programado) return '<span class="etq prog">Programado p/ ' + esc(it.programado.slice(0, 5)) + (it.valorProg ? ' · ' + moeda(it.valorProg) : '') + '</span>';
     if (estaVencida(it, deslocFixas)) return '<span class="etq venc">Vencida · a programar</span>';
     return '<span class="etq aprog">A programar</span>';
   }
@@ -875,7 +886,7 @@
     } else {
       $('fd' + i).value = HOJE;
     }
-    $(modo === 'programar' ? 'pp' + i : 'pb' + i).textContent = 'Fechar';
+    var bt = $(modo === 'programar' ? 'pp' + i : 'pb' + i); if (bt) bt.textContent = 'Fechar';
     if (modo === 'pagar') $('fv' + i).focus();
   }
   function confirmarFixa(i) {
@@ -1032,18 +1043,53 @@
   }
   /* ---------- Despesas extras: lista, edição e exclusão ---------- */
   var EXTRAS = [], EXTRA = null;
-  /* ---------- Arrastar para a esquerda: botão Excluir ---------- */
-  var DESL = { el: null }, ABERTO = null;
+  /* ---------- Gestos: arrastar a linha para os lados ---------- */
+  // Arrasto curto revela um botão; arrasto longo revela outro (ou executa direto, como o Pagar).
+  // Cada gesto: { rot, sub, cls, cmd (texto JS), direto }. 'L' = arrastar para a esquerda, 'R' = para a direita.
+  var DESL = { el: null }, ABERTO = null, GESTOS = {}, GSEQ = 0, LONGO = 150;
   function deslizavel(html, tipo, i, rotulo) {
-    return '<div class="desl-caixa"><button class="desl-btn" onclick="excluirDesl(\'' + tipo + '\',' + i + ',this)">' + (rotulo || 'Excluir') + '</button>' +
+    return deslizavelG(html, { Lc: { rot: rotulo || 'Excluir', cls: 'perigo', cmd: "excluirDesl('" + tipo + "'," + i + ",this)" } });
+  }
+  function deslizavelG(html, g) {
+    var id = 'g' + (++GSEQ); GESTOS[id] = g;
+    return '<div class="desl-caixa" data-g="' + id + '"><div class="desl-fundo f-dir"></div><div class="desl-fundo f-esq"></div>' +
       '<div class="desl">' + html + '</div></div>';
   }
-  function fecharDesl() { if (ABERTO) { ABERTO.style.transform = ''; ABERTO = null; } }
+  function botaoGesto(a) {
+    return '<button class="desl-btn ' + (a.cls || '') + '" onclick="usouGesto();' + a.cmd + '">' + esc(a.rot) +
+      (a.sub ? '<small>' + esc(a.sub) + '</small>' : '') + '</button>';
+  }
+  // Qual gesto vale para um deslocamento dx (negativo = esquerda).
+  function gestoPara(g, dx) {
+    var L = dx < 0, d = Math.abs(dx), c = L ? g.Lc : g.Rc, l = L ? g.Ll : g.Rl;
+    if (d > LONGO && l) return { a: l, longo: true };
+    if (d > 44 && c) return { a: c, longo: false };
+    if (d > 44 && l && !l.direto) return { a: l, longo: true };
+    return null;
+  }
+  function mostrarFundo(caixa, dx) {
+    var g = GESTOS[caixa.getAttribute('data-g')] || {}, gp = gestoPara(g, dx);
+    var fd = caixa.querySelector('.f-dir'), fe = caixa.querySelector('.f-esq');
+    var f = dx < 0 ? fd : fe, outro = dx < 0 ? fe : fd;
+    outro.style.display = 'none';
+    if (!gp || !dx) { f.style.display = 'none'; return; }
+    f.style.display = 'block'; f.style.width = Math.abs(dx) + 'px';
+    var chave = (dx < 0 ? 'L' : 'R') + (gp.longo ? 'l' : 'c');
+    if (f.getAttribute('data-k') !== chave) { f.setAttribute('data-k', chave); f.innerHTML = botaoGesto(gp.a); }
+  }
+  function fecharDesl() {
+    if (!ABERTO) return;
+    var c = ABERTO.parentNode; ABERTO.style.transform = '';
+    c.querySelectorAll('.desl-fundo').forEach(function (f) { f.style.display = 'none'; f.removeAttribute('data-k'); });
+    ABERTO = null;
+  }
   document.addEventListener('touchstart', function (e) {
     var d = e.target.closest && e.target.closest('.desl');
     if (!d || e.touches.length !== 1) { DESL = { el: null }; if (ABERTO && !(e.target.closest && e.target.closest('.desl-btn'))) fecharDesl(); return; }
     if (ABERTO && ABERTO !== d) fecharDesl();
-    DESL = { el: d, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, modo: '', base: d === ABERTO ? -88 : 0 };
+    var base = 0;
+    if (d === ABERTO) base = parseFloat((d.style.transform.match(/-?[\d.]+/) || [0])[0]) || 0;
+    DESL = { el: d, x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, modo: '', base: base };
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     var s = DESL; if (!s.el) return;
@@ -1054,17 +1100,29 @@
       if (s.modo === 'h') s.el.classList.add('arrastando');
     }
     if (s.modo !== 'h') return;
-    s.dx = dx;
-    s.el.style.transform = 'translateX(' + Math.max(-110, Math.min(0, s.base + dx)) + 'px)';
+    var g = GESTOS[s.el.parentNode.getAttribute('data-g')] || {};
+    var p = s.base + dx, max = s.el.offsetWidth * 0.8;
+    if (p < 0 && !g.Lc && !g.Ll) p = 0;
+    if (p > 0 && !g.Rc && !g.Rl) p = 0;
+    p = Math.max(-max, Math.min(max, p));
+    s.dx = p - s.base;
+    s.el.style.transform = 'translateX(' + p + 'px)';
+    mostrarFundo(s.el.parentNode, p);
   }, { passive: true });
   document.addEventListener('touchend', function () {
     var s = DESL; DESL = { el: null };
     if (!s.el || s.modo !== 'h') return;
     s.el.classList.remove('arrastando');
-    if (s.base + s.dx < -44) { s.el.style.transform = 'translateX(-88px)'; ABERTO = s.el; }
-    else { s.el.style.transform = ''; if (ABERTO === s.el) ABERTO = null; }
+    var caixa = s.el.parentNode, g = GESTOS[caixa.getAttribute('data-g')] || {};
+    var p = s.base + s.dx, gp = gestoPara(g, p);
     s.el.dataset.arrastou = '1';
     setTimeout(function () { delete s.el.dataset.arrastou; }, 350);
+    if (!gp) { ABERTO = s.el; fecharDesl(); return; }
+    if (gp.a.direto) { ABERTO = s.el; fecharDesl(); usouGesto(); (new Function(gp.a.cmd))(); return; }
+    var w = gp.longo ? 170 : 104, alvo = p < 0 ? -w : w;
+    s.el.style.transform = 'translateX(' + alvo + 'px)';
+    mostrarFundo(caixa, alvo);
+    ABERTO = s.el;
   }, { passive: true });
   // Toque depois de arrastar, ou com uma linha aberta, só fecha (não abre a edição).
   document.addEventListener('click', function (e) {
@@ -1072,6 +1130,9 @@
     if (d && d.dataset.arrastou) { e.stopPropagation(); e.preventDefault(); return; }
     if (ABERTO && !(e.target.closest && e.target.closest('.desl-btn'))) { fecharDesl(); e.stopPropagation(); e.preventDefault(); }
   }, true);
+  // Dica dos gestos: aparece até a pessoa usar um gesto algumas vezes.
+  function usouGesto() { var n = Number(ler('gestosUsados')) || 0; guardar('gestosUsados', String(n + 1)); }
+  function dicaGestos() { return (Number(ler('gestosUsados')) || 0) < 5; }
   function excluirDesl(tipo, i, botao) {
     var p, depois;
     if (tipo === 'cartao') {
@@ -1089,7 +1150,7 @@
     }
     botao.disabled = true; botao.textContent = '…';
     p.then(function (r) { ABERTO = null; mostrar('ok', esc(r.texto)); depois(); })
-      .catch(function (e) { mostrar('erro', esc(e.message)); fecharDesl(); botao.disabled = false; botao.textContent = tipo === 'fixa' ? 'Tirar do mês' : tipo === 'despagar' ? 'Desfazer pago' : 'Excluir'; });
+      .catch(function (e) { mostrar('erro', esc(e.message)); fecharDesl(); botao.disabled = false; botao.textContent = tipo === 'fixa' ? 'Excluir do mês' : tipo === 'despagar' ? 'Desfazer pago' : 'Excluir'; });
   }
 
   function editarExtra(i) {

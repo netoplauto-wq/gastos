@@ -103,6 +103,11 @@
   .fixa .topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
   .fixa .s { font-size: 13px; color: var(--sub); margin-top: 3px; }
   .fixa .s.pago { color: var(--verde); }
+  .pend-linha { display: flex; gap: 8px; align-items: center; }
+  .pend-linha select { flex: 1; min-width: 0; }
+  .pend-parc { display: flex; align-items: center; gap: 4px; color: var(--sub); }
+  .pend-parc input { width: 64px; text-align: center; }
+  .parc-info { color: var(--azul); margin: 4px 0 8px; min-height: 0; }
   .fixa .dif { font-size: 12px; margin-top: 2px; font-weight: 600; }
   .fixa .dif.acima { color: var(--vermelho); }
   .fixa .dif.abaixo { color: var(--verde); }
@@ -279,7 +284,7 @@
       </div>
       <div class="card">
         <h3>Despesas programadas</h3>
-        <div class="dica" id="fDica" style="margin-top:0">Arraste uma conta para o lado. ← programar ou excluir do mês · → pagar (ou alterar, se já paga).</div>
+        <div class="dica" id="fDica" style="margin-top:0">Toque numa linha para alterar ou programar. Arraste ← para excluir e → para pagar.</div>
         <div id="fLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
@@ -338,7 +343,12 @@
         <input id="eNome" autocomplete="off">
         <label for="eCat">Categoria</label>
         <select id="eCat"></select>
-        <div class="dica">Mudar a categoria move o lançamento para o bloco certo na planilha. Valor e data vêm do banco e não mudam.</div>
+        <div id="eParcCx">
+          <label for="eParc">Parcelas</label>
+          <input id="eParc" type="number" inputmode="numeric" min="1" max="36" value="1" oninput="infoParcEdit()">
+          <div id="eParcInfo" class="dica parc-info"></div>
+        </div>
+        <div class="dica">Mudar a categoria move o lançamento para o bloco certo na planilha. Parcelando, este lançamento vira a 1ª parcela e as demais entram nas faturas seguintes.</div>
         <div style="display:flex;gap:8px;margin-top:12px">
           <button class="btn sec" style="flex:1" onclick="fecharEdicao()">Cancelar</button>
           <button id="eBtn" class="btn" style="flex:2" onclick="salvarEdicao()">Salvar</button>
@@ -349,7 +359,7 @@
     <div id="folhaExtra" class="folha-fundo oculto" onclick="if(event.target===this)fecharExtra()">
       <div class="folha">
         <div class="puxador"></div>
-        <div class="tot" style="padding:0"><b style="font-size:17px">Editar despesa extra</b></div>
+        <div class="tot" style="padding:0"><b id="xTitulo" style="font-size:17px">Editar despesa extra</b></div>
         <div id="xInfo" class="dica" style="margin-top:2px"></div>
         <label for="xNome">Descrição</label>
         <input id="xNome" autocomplete="off">
@@ -628,7 +638,7 @@
   });
   function infoParcelas() {
     var v = numero($('cValor').value), p = parseInt($('cParc').value, 10) || 1;
-    $('cParcInfo').textContent = p > 1 && v > 0 ? p + 'x de ' + moeda(v / p) + ', a partir da fatura da data da compra' : '';
+    $('cParcInfo').textContent = p > 1 && v > 0 ? textoParcelas(v, p) + ' · a partir da fatura da data da compra' : '';
   }
   $('cValor').addEventListener('input', infoParcelas);
   $('cParc').addEventListener('input', infoParcelas);
@@ -820,11 +830,13 @@
       var rec = r.receitas || [];
       var recReal = rec.reduce(function (s, x) { return s + x.real; }, 0);
       var recPrev = rec.reduce(function (s, x) { return s + x.prev; }, 0);
+      RECEITAS = rec.map(function (x) { return { r: x.r, nome: x.nome, dia: x.venc, valor: x.real, prev: x.prev, ano: r.ano, mes: r.mes, aba: r.titulo, secao: 'receita' }; });
       $('recLista').innerHTML = rec.length
-        ? rec.map(function (x) {
-            return '<div class="tot"><span>' + esc(x.nome) +
+        ? rec.map(function (x, i) {
+            return deslizavel('<div class="tot lanc" onclick="editarReceita(' + i + ')"><span>' + esc(x.nome) +
               (x.venc ? '<span class="dica" style="display:block;margin:2px 0 0">dia ' + esc(x.venc) + '</span>' : '') + '</span><span>' + moeda(x.real) +
-              '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(x.prev) + '</span></span></div>';
+              '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(x.prev) + '</span></span></div>',
+              'receita', i, x.prev ? 'Zerar recebido' : 'Excluir');
           }).join('') +
           '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(recReal) + '</b>' +
           '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(recPrev) + '</span></span></div>'
@@ -841,25 +853,25 @@
         var dia = parseInt(it.venc, 10);
         var bloco = '<div class="dtv' + (!it.pago && it.secao !== 'auto' && !it.programado && estaVencida(it, deslocFixas) ? ' atraso' : '') + '">' +
           '<div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
-        var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf">' + bloco +
+        var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf" onclick="tocarFixa(' + i + ')">' + bloco +
           '<div class="corpo"><div class="nomef">' + esc(it.nome) + '</div>' +
           etiqueta(it) + '<div class="s">' + qual + '</div>' + difFixa(it, efetivo) + '</div>' +
           '<div class="rval">' + moeda(it.pago ? it.realizado : (it.valorProg || ref)) + '</div></div>' +
           '<div id="fp' + i + '" class="pagar oculto">' +
             '<div class="linha2"><div id="fvc' + i + '"><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
             '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +
+            '<div id="fdica' + i + '" class="dica" style="margin:0 0 8px"></div>' +
             '<div class="linha2"><div><button class="btn sec" onclick="fecharPagar(' + i + ')">Cancelar</button></div>' +
             '<div><button class="btn" id="fb' + i + '" onclick="confirmarFixa(' + i + ')">Confirmar</button></div></div></div>' +
           '</div>';
         if (!it.numero) return htmlFixa;
-        var prog = "abrirPagar(" + i + ",'programar')", pag = "abrirPagar(" + i + ",'pagar')", g = {};
+        // Mesma regra do app todo: tocar altera, ← exclui (com confirmação), → paga (com confirmação).
+        var g = {};
         if (it.pago) {
-          g.Rc = { rot: 'Alterar', sub: 'valor ou data', cls: 'alt', cmd: 'fecharDesl();' + pag };
-          if (!it.ligada) g.Ll = { rot: 'Desfazer pago', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('despagar'," + i + ",this)" };
+          if (!it.ligada) g.Lc = { rot: 'Desfazer pago', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('despagar'," + i + ",this)" };
         } else {
-          g.Lc = { rot: 'Programar', sub: it.programado ? 'mudar valor ou data' : '', cls: 'prog', cmd: 'fecharDesl();' + prog };
-          if (!it.ligada) g.Ll = { rot: 'Excluir do mês', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('fixa'," + i + ",this)" };
-          g.Rl = { rot: 'Pagar', sub: moeda(it.valorProg || ref) + ' · hoje', cls: 'pag', direto: true, cmd: pag };
+          if (!it.ligada) g.Lc = { rot: 'Excluir do mês', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('fixa'," + i + ",this)" };
+          g.Rc = { rot: 'Pagar ' + moeda(it.valorProg || ref), sub: 'hoje · toque para confirmar', cls: 'pag', cmd: 'pagarDesl(' + i + ',this)' };
         }
         return deslizavelG(htmlFixa, g);
       }).join('');
@@ -898,6 +910,16 @@
     var it = FIXAS.itens[i];
     MODO_FIXA[i] = modo;
     $('fp' + i).classList.remove('oculto');
+    $('fdica' + i).textContent = '';
+    if (modo === 'editar') {
+      var iso = function (br) { var m = String(br || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
+      var vv = dataVenc(it), dv = iso(vv ? vv + '/' + FIXAS.ano : '');
+      $('fv' + i).value = moeda(it.pago ? it.realizado : (it.valorProg || (it.ligada ? it.realizado : it.previsto))).replace('R$ ', '');
+      $('fd' + i).value = it.pago ? (iso(it.pagoEm) || HOJE) : (iso(it.programado) || (dv && dv > HOJE ? dv : HOJE));
+      $('fdica' + i).textContent = it.pago ? 'Altere o valor ou a data do pagamento. Data futura volta a ser programada.'
+        : 'Data de hoje ou passada: marca como paga. Data futura: fica programada.';
+      return;
+    }
     if (modo === 'programar') {
       var v = dataVenc(it), base = it.programado || (v ? v + '/' + FIXAS.ano : '');
       var m = base.match(/(\d{2})\/(\d{2})\/(\d{4})/);
@@ -909,6 +931,22 @@
     }
     var bt = $(modo === 'programar' ? 'pp' + i : 'pb' + i); if (bt) bt.textContent = 'Fechar';
     if (modo === 'pagar') $('fv' + i).focus();
+  }
+  function tocarFixa(i) {
+    var it = FIXAS.itens[i]; if (!it || !it.numero) return;
+    abrirPagar(i, 'editar');
+  }
+  // Pagar pelo gesto: confirma com o toque no botão, com o valor programado (ou previsto) e a data de hoje.
+  function pagarDesl(i, botao) {
+    var it = FIXAS.itens[i]; if (!it || !it.numero) return;
+    var valor = it.valorProg || (it.ligada ? it.realizado : it.previsto);
+    if (!(valor > 0)) { fecharDesl(); return mostrar('erro', 'Sem valor para pagar. Toque na linha e informe o valor.'); }
+    botao.disabled = true; botao.textContent = '…';
+    chamar('appPagarFixa', PIN, { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, valor: valor, data: HOJE }).then(function (r) {
+      ABERTO = null;
+      mostrar('ok', 'Lançado: ' + esc(r.texto) + (r.avisos && r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''), true);
+      carregarFixas();
+    }).catch(function (e) { mostrar('erro', esc(e.message)); fecharDesl(); botao.disabled = false; });
   }
   function confirmarFixa(i) {
     if (MODO_FIXA[i] === 'programar') return programarFixa(i);
@@ -1063,13 +1101,13 @@
     }).catch(function (e) { $('rConteudo').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
   /* ---------- Despesas extras: lista, edição e exclusão ---------- */
-  var EXTRAS = [], EXTRA = null;
+  var EXTRAS = [], EXTRA = null, RECEITAS = [];
   /* ---------- Gestos: arrastar a linha para os lados ---------- */
   // Arrasto curto revela um botão; arrasto longo revela outro (ou executa direto, como o Pagar).
   // Cada gesto: { rot, sub, cls, cmd (texto JS), direto }. 'L' = arrastar para a esquerda, 'R' = para a direita.
   var DESL = { el: null }, ABERTO = null, GESTOS = {}, GSEQ = 0, LONGO = 150;
   function deslizavel(html, tipo, i, rotulo) {
-    return deslizavelG(html, { Lc: { rot: rotulo || 'Excluir', cls: 'perigo', cmd: "excluirDesl('" + tipo + "'," + i + ",this)" } });
+    return deslizavelG(html, { Lc: { rot: rotulo || 'Excluir', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('" + tipo + "'," + i + ",this)" } });
   }
   function deslizavelG(html, g) {
     var id = 'g' + (++GSEQ); GESTOS[id] = g;
@@ -1140,7 +1178,7 @@
     setTimeout(function () { delete s.el.dataset.arrastou; }, 350);
     if (!gp) { ABERTO = s.el; fecharDesl(); return; }
     if (gp.a.direto) { ABERTO = s.el; fecharDesl(); usouGesto(); (new Function(gp.a.cmd))(); return; }
-    var w = gp.longo ? 170 : 104, alvo = p < 0 ? -w : w;
+    var w = gp.longo ? 170 : 150, alvo = p < 0 ? -w : w;
     s.el.style.transform = 'translateX(' + alvo + 'px)';
     mostrarFundo(caixa, alvo);
     ABERTO = s.el;
@@ -1160,9 +1198,9 @@
       var x = LISTA[i]; if (!x) return;
       p = chamar('appExcluirCartao', PIN, { ano: x.ano, mesNum: x.mesNum, r: x.r, c: x.c, nome: x.nome });
       depois = function () { if (ESCOPO === 'todas' && normal($('busca').value).length >= 2) buscarTodas(); else carregarFatura(); };
-    } else if (tipo === 'extra') {
-      var y = EXTRAS[i]; if (!y) return;
-      p = chamar('appEditarExtra', PIN, { ano: y.ano, mes: y.mes, r: y.r, nome: y.nome, excluir: true });
+    } else if (tipo === 'extra' || tipo === 'receita') {
+      var y = (tipo === 'extra' ? EXTRAS : RECEITAS)[i]; if (!y) return;
+      p = chamar('appEditarExtra', PIN, { ano: y.ano, mes: y.mes, r: y.r, nome: y.nome, excluir: true, secao: tipo === 'receita' ? 'receita' : '' });
       depois = carregarFixas;
     } else {
       var it = FIXAS.itens[i]; if (!it) return;
@@ -1171,24 +1209,30 @@
     }
     botao.disabled = true; botao.textContent = '…';
     p.then(function (r) { ABERTO = null; mostrar('ok', esc(r.texto)); depois(); })
-      .catch(function (e) { mostrar('erro', esc(e.message)); fecharDesl(); botao.disabled = false; botao.textContent = tipo === 'fixa' ? 'Excluir do mês' : tipo === 'despagar' ? 'Desfazer pago' : 'Excluir'; });
+      .catch(function (e) { mostrar('erro', esc(e.message)); fecharDesl(); botao.disabled = false; botao.innerHTML = 'Tente de novo'; });
   }
 
-  function editarExtra(i) {
-    var x = EXTRAS[i]; if (!x) return;
+  function editarReceita(i) {
+    var x = RECEITAS[i]; if (!x) return;
+    editarExtra(i, x);
+  }
+  function editarExtra(i, rec) {
+    var x = rec || EXTRAS[i]; if (!x) return;
     EXTRA = x;
+    $('xTitulo').textContent = rec ? 'Editar receita' : 'Editar despesa extra';
+    $('xExcluir').dataset.rot = rec && x.prev ? 'Zerar recebido' : 'Excluir lançamento';
     $('xInfo').textContent = 'Orçam. ' + x.aba;
     $('xNome').value = x.nome;
     $('xValor').value = x.valor.toFixed(2).replace('.', ',');
     $('xDia').value = x.dia;
-    $('xExcluir').textContent = 'Excluir lançamento'; $('xExcluir').dataset.confirma = '';
+    $('xExcluir').textContent = $('xExcluir').dataset.rot; $('xExcluir').dataset.confirma = '';
     $('folhaExtra').classList.remove('oculto');
   }
   function fecharExtra() { $('folhaExtra').classList.add('oculto'); EXTRA = null; }
   function enviarExtra(dados, botao, rotulo) {
     var x = EXTRA; if (!x) return;
     botao.disabled = true; botao.textContent = rotulo;
-    var d = { ano: x.ano, mes: x.mes, r: x.r, nome: x.nome };
+    var d = { ano: x.ano, mes: x.mes, r: x.r, nome: x.nome, secao: x.secao || '' };
     for (var k in dados) d[k] = dados[k];
     chamar('appEditarExtra', PIN, d).then(function (r) {
       fecharExtra(); mostrar('ok', esc(r.texto)); carregarFixas();
@@ -1202,8 +1246,9 @@
   }
   function excluirExtra() {
     var b = $('xExcluir');
-    if (!b.dataset.confirma) { b.dataset.confirma = '1'; b.textContent = 'Toque de novo para excluir'; return; }
-    enviarExtra({ excluir: true }, b, 'Excluindo…');
+    var zerar = /Zerar/.test(b.dataset.rot || '');
+    if (!b.dataset.confirma) { b.dataset.confirma = '1'; b.textContent = zerar ? 'Toque de novo para zerar' : 'Toque de novo para excluir'; return; }
+    enviarExtra({ excluir: true }, b, zerar ? 'Zerando…' : 'Excluindo…');
   }
 
   function carregarResumo() {
@@ -1379,20 +1424,35 @@
     $('eCat').innerHTML = CATS.concat(['Excepcionais']).map(function (c) {
       return '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>';
     }).join('');
+    $('eParc').value = 1; $('eParcInfo').textContent = '';
+    $('eParcCx').classList.toggle('oculto', !!x.parc);
     $('folhaEditar').classList.remove('oculto');
+  }
+  // Valor de cada parcela, com o ajuste de centavos na 1ª (igual ao que a planilha recebe).
+  function textoParcelas(total, n, rotFatura) {
+    if (!(n > 1) || !(total > 0)) return '';
+    var vp = Math.round(total / n * 100) / 100, pri = Math.round((total - vp * (n - 1)) * 100) / 100;
+    return n + 'x de ' + moeda(vp) + (Math.abs(pri - vp) >= 0.01 ? ' (1ª de ' + moeda(pri) + ')' : '') +
+      ' · total ' + moeda(total) + (rotFatura ? ' · 1ª na fatura de ' + rotFatura : '');
+  }
+  function infoParcEdit() {
+    var x = EDIT; if (!x) return;
+    var n = Math.max(1, Math.min(36, parseInt($('eParc').value, 10) || 1));
+    $('eParcInfo').textContent = textoParcelas(x.valor, n, x.fatura || (MESES_TXT[x.mesNum] + '/' + x.ano));
   }
   var MESES_TXT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   function fecharEdicao() { $('folhaEditar').classList.add('oculto'); EDIT = null; }
   function salvarEdicao() {
     var x = EDIT; if (!x) return;
     var novoNome = $('eNome').value.trim(), novaCat = $('eCat').value;
+    var parcelas = x.parc ? 1 : Math.max(1, Math.min(36, parseInt($('eParc').value, 10) || 1));
     if (!novoNome) return;
-    if (novoNome === x.nome && novaCat === x.cat) return fecharEdicao();
+    if (novoNome === x.nome && novaCat === x.cat && parcelas < 2) return fecharEdicao();
     $('eBtn').disabled = true; $('eBtn').textContent = 'Salvando…';
-    chamar('appEditarCartao', PIN, { ano: x.ano, mesNum: x.mesNum, r: x.r, c: x.c, nome: x.nome, catAtual: x.cat, novoNome: novoNome, novaCat: novaCat })
+    chamar('appEditarCartao', PIN, { ano: x.ano, mesNum: x.mesNum, r: x.r, c: x.c, nome: x.nome, catAtual: x.cat, novoNome: novoNome, novaCat: novaCat, parcelas: parcelas })
       .then(function (r) {
         fecharEdicao();
-        mostrar('ok', esc(r.texto));
+        mostrar('ok', esc(r.texto) + (r.avisos && r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''), parcelas > 1);
         if (ESCOPO === 'todas' && normal($('busca').value).length >= 2) buscarTodas(); else carregarFatura();
       }).catch(function (e) { mostrar('erro', esc(e.message)); fecharEdicao(); })
       .then(function () { $('eBtn').disabled = false; $('eBtn').textContent = 'Salvar'; });
@@ -1427,19 +1487,33 @@
         }
         var sel = '<select id="pc' + i + '"><option value="">Categoria…</option>' +
           CATS.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select>';
-        var acoes = p.parcelas > 1
-          ? '<button class="btn peq" onclick="usarNoForm(' + i + ')">Lançar parcelado no formulário</button>'
-          : sel + '<button class="btn peq" onclick="resolver(' + i + ')">Lançar</button> ' +
-            '<button class="btn peq sec" onclick="usarNoForm(' + i + ')">Abrir no formulário</button>';
-        return '<div class="card pend"><div class="t">' + esc(p.loja) + ' · ' + moeda(p.valor) +
-          (p.parcelas > 1 ? ' em ' + p.parcelas + 'x' : '') + '</div>' +
+        var nParc = Math.max(1, p.parcelas || 1);
+        var acoes = '<div class="pend-linha">' + sel +
+          '<div class="pend-parc"><input id="pn' + i + '" type="number" inputmode="numeric" min="1" max="36" value="' + nParc +
+          '" aria-label="Parcelas" oninput="infoParcPend(' + i + ')"><span>x</span></div></div>' +
+          '<div id="pi' + i + '" class="dica parc-info">' + textoParcelas(p.valor, nParc) + '</div>' +
+          '<button class="btn peq" onclick="resolver(' + i + ')">Lançar</button> ' +
+          '<button class="btn peq sec" onclick="usarNoForm(' + i + ')">Abrir no formulário</button>';
+        return '<div class="card pend"><div class="t">' + esc(p.loja) + ' · ' + moeda(p.valor) + '</div>' +
           '<div class="s">' + esc(p.data) + ' · ' + esc(p.status) + ' · ' + esc(p.motivo) + '</div>' + acoes + '</div>';
       }).join('');
     }).catch(function (e) { $('pLista').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
   }
+  function infoParcPend(i) {
+    var p = window.__pend[i]; if (!p) return;
+    $('pi' + i).textContent = textoParcelas(p.valor, Math.max(1, Math.min(36, parseInt($('pn' + i).value, 10) || 1)));
+  }
   function resolver(i) {
     var p = window.__pend[i], cat = $('pc' + i).value;
     if (!cat) return mostrar('erro', 'Escolha a categoria.');
+    var n = Math.max(1, Math.min(36, parseInt($('pn' + i).value, 10) || 1));
+    if (n > 1) {
+      return chamar('appLancarCartao', PIN, { valor: p.valor, nome: p.loja, data: p.dataIso || HOJE, parcelas: n, categoria: cat, smsLinha: p.linha })
+        .then(function (r) {
+          mostrar('ok', 'Lançado: ' + esc(r.texto) + (r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''), true);
+          carregarPendentes();
+        }).catch(function (e) { mostrar('erro', esc(e.message)); });
+    }
     chamar('appResolverPendente', PIN, p.linha, cat).then(function (r) {
       mostrar(r.status === 'lançado' ? 'ok' : 'erro', esc(p.loja) + ': ' + esc(r.status) + ' · ' + esc(r.destino));
       carregarPendentes();
@@ -1460,7 +1534,7 @@
     escolherMeio('cartao');
     $('cValor').value = String(p.valor.toFixed(2)).replace('.', ',');
     $('cNome').value = p.loja; $('cData').value = p.dataIso || HOJE;
-    $('cParc').value = p.parcelas || 1; smsLinha = p.linha; infoParcelas();
+    $('cParc').value = ($('pn' + i) && $('pn' + i).value) || p.parcelas || 1; smsLinha = p.linha; infoParcelas();
     $('cNome').dispatchEvent(new Event('blur'));
     mostrar('ok', 'Confira os dados e toque em "Lançar no cartão". O SMS sai da lista de pendentes.');
   }

@@ -275,7 +275,7 @@
       </div>
       <div class="card">
         <h3>Despesas programadas</h3>
-        <div class="dica" id="fDica" style="margin-top:0">Arraste uma conta para o lado. ← programar ou excluir do mês · → alterar ou pagar.</div>
+        <div class="dica" id="fDica" style="margin-top:0">Arraste uma conta para o lado. ← programar ou excluir do mês · → pagar (ou alterar, se já paga).</div>
         <div id="fLista"><div class="vazio">Carregando…</div></div>
       </div>
       <div class="card">
@@ -842,9 +842,8 @@
           g.Rc = { rot: 'Alterar', sub: 'valor ou data', cls: 'alt', cmd: 'fecharDesl();' + pag };
           if (!it.ligada) g.Ll = { rot: 'Desfazer pago', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('despagar'," + i + ",this)" };
         } else {
-          g.Lc = { rot: it.programado ? 'Reprogramar' : 'Programar', cls: 'prog', cmd: 'fecharDesl();' + prog };
+          g.Lc = { rot: 'Programar', sub: it.programado ? 'mudar valor ou data' : '', cls: 'prog', cmd: 'fecharDesl();' + prog };
           if (!it.ligada) g.Ll = { rot: 'Excluir do mês', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('fixa'," + i + ",this)" };
-          if (it.programado) g.Rc = { rot: 'Alterar', sub: 'programação', cls: 'alt', cmd: 'fecharDesl();' + prog };
           g.Rl = { rot: 'Pagar', sub: moeda(it.valorProg || ref) + ' · hoje', cls: 'pag', direto: true, cmd: pag };
         }
         return deslizavelG(htmlFixa, g);

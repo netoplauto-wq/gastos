@@ -122,6 +122,9 @@
   .fixa .linhaf { display: flex; gap: 12px; align-items: center; }
   .fixa .corpo { flex: 1; min-width: 0; }
   .fixa .nomef { font-size: 15px; }
+  .fixa .topo { display: flex; align-items: baseline; gap: 10px; }
+  .fixa .topo .nomef { flex: 1; min-width: 0; }
+  .fixa .topo .rval { font-size: 16px; }
   .dtv { flex: none; width: 54px; text-align: center; border-radius: 10px; padding: 6px 0; background: var(--bg); border: 1px solid var(--borda); }
   .dtv .d { font-size: 21px; font-weight: 600; line-height: 1.1; }
   .dtv .m { font-size: 11px; color: var(--sub); letter-spacing: .5px; }
@@ -854,9 +857,9 @@
         var bloco = '<div class="dtv' + (!it.pago && it.secao !== 'auto' && !it.programado && estaVencida(it, deslocFixas) ? ' atraso' : '') + '">' +
           '<div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
         var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf" onclick="tocarFixa(' + i + ')">' + bloco +
-          '<div class="corpo"><div class="nomef">' + esc(it.nome) + '</div>' +
-          etiqueta(it) + '<div class="s">' + qual + '</div>' + difFixa(it, efetivo) + '</div>' +
+          '<div class="corpo"><div class="topo"><div class="nomef">' + esc(it.nome) + '</div>' +
           '<div class="rval">' + moeda(it.pago ? it.realizado : (it.valorProg || ref)) + '</div></div>' +
+          etiqueta(it) + '<div class="s">' + qual + '</div>' + difFixa(it, efetivo) + '</div></div>' +
           '<div id="fp' + i + '" class="pagar oculto">' +
             '<div class="linha2"><div id="fvc' + i + '"><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
             '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +

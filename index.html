@@ -57,6 +57,12 @@
     border-radius: 10px; background: var(--bg); color: var(--txt); -webkit-appearance: none; appearance: none; }
   input:focus, select:focus { outline: 2px solid var(--azul-claro); border-color: var(--azul); }
   input::placeholder { color: #5f7889; }
+  .campo-x { position: relative; display: block; }
+  .campo-x > input { padding-right: 44px; }
+  .x-limpar { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; padding: 0;
+    border: 0; border-radius: 50%; background: var(--azul-claro); color: var(--txt); font-size: 17px; line-height: 28px; text-align: center; cursor: pointer; }
+  .campo-x > input:placeholder-shown + .x-limpar { display: none; }
+  input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; }
   .valor { font-size: 26px; font-weight: 600; }
   .linha2 { display: flex; gap: 10px; }
   .linha2 > div { flex: 1; }
@@ -117,6 +123,11 @@
     border-radius: 6px; padding: 2px 6px; font-weight: 700; font-size: 14px; margin-right: 6px; }
   .fixa .pagar { margin-top: 8px; }
   .fixa .pagar .linha2 input { font-size: 16px; }
+  .bot4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .bot4 .btn { margin: 0; }
+  .bot4.tres { grid-template-columns: 1fr 1fr 1fr; }
+  .bot4 .btn.prog { background: var(--etq-prog-bg); color: var(--etq-prog); }
+  .bot4 .btn.perigo { background: #5a2a2e; color: #f1b5b9; }
   .fixa .btn.peq { margin-top: 0; }
   .fixa .botoes { display: flex; gap: 6px; flex: none; }
   .fixa .linhaf { display: flex; gap: 12px; align-items: center; }
@@ -242,7 +253,7 @@
         </div>
         <div id="formConta">
           <label for="tValor" style="margin-top:12px">Valor</label>
-          <input id="tValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          <input id="tValor" class="valor" inputmode="numeric" data-moeda="1" placeholder="0,00" autocomplete="off">
           <label for="tNome">Descrição</label>
           <input id="tNome" placeholder="Ex.: Padaria Corrientes, PIX Lia" autocomplete="off">
           <label for="tData">Data</label>
@@ -253,7 +264,7 @@
         <div id="formCartao" class="oculto">
           <div class="dica" style="margin-top:10px">As compras com SMS entram sozinhas. Use o formulário só quando o SMS não chegar.</div>
           <label for="cValor">Valor total</label>
-          <input id="cValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          <input id="cValor" class="valor" inputmode="numeric" data-moeda="1" placeholder="0,00" autocomplete="off">
           <label for="cNome">Descrição</label>
           <input id="cNome" placeholder="Ex.: Silvestre, Uber, Drogasil" autocomplete="off">
           <div id="cDica" class="dica"></div>
@@ -299,7 +310,7 @@
         <div id="recLista"><div class="vazio">Carregando…</div></div>
         <div style="border-top:1px solid var(--linha);margin-top:8px;padding-top:12px">
           <label for="recValor">Lançar receita: valor</label>
-          <input id="recValor" class="valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+          <input id="recValor" class="valor" inputmode="numeric" data-moeda="1" placeholder="0,00" autocomplete="off">
           <label for="recNome">Descrição</label>
           <input id="recNome" placeholder="Ex.: Reembolso, Salário" autocomplete="off">
           <label for="recData">Data</label>
@@ -367,7 +378,7 @@
         <label for="xNome">Descrição</label>
         <input id="xNome" autocomplete="off">
         <div style="display:flex;gap:8px">
-          <div style="flex:2"><label for="xValor">Valor</label><input id="xValor" inputmode="decimal" autocomplete="off"></div>
+          <div style="flex:2"><label for="xValor">Valor</label><input id="xValor" inputmode="numeric" data-moeda="1" autocomplete="off"></div>
           <div style="flex:1"><label for="xDia">Dia</label><input id="xDia" inputmode="numeric" maxlength="2" autocomplete="off"></div>
         </div>
         <div style="display:flex;gap:8px;margin-top:12px">
@@ -437,6 +448,45 @@
         throw new Error(e && e.message && /Senha|planilha|Ação|Informe|Escolha|não/i.test(e.message) ? e.message : 'Sem conexão com a planilha. Tente de novo.');
       });
   }
+
+  /* ---------- Campos: valor só com números (a vírgula entra sozinha) e X para apagar ---------- */
+  // Digitar 1, 2, 3, 4, 5 mostra 0,01 · 0,12 · 1,23 · 12,34 · 123,45: os dois últimos dígitos são os centavos.
+  function mascaraMoeda(inp) {
+    var dig = String(inp.value || '').replace(/\D/g, '').replace(/^0+/, '').slice(0, 11);
+    if (!dig) { inp.value = ''; return; }
+    while (dig.length < 3) dig = '0' + dig;
+    inp.value = dig.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + dig.slice(-2);
+    try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { }
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t && t.dataset && t.dataset.moeda) mascaraMoeda(t);
+  }, true);
+  function decorarCampo(inp) {
+    if (inp.dataset.limpar || inp.id === 'pin' || inp.id === 'xDia') return;
+    var tipo = (inp.getAttribute('type') || 'text').toLowerCase();
+    if (tipo !== 'text' && tipo !== 'search') return;
+    inp.dataset.limpar = '1';
+    if (!inp.hasAttribute('placeholder')) inp.setAttribute('placeholder', ' ');
+    var caixa = document.createElement('span');
+    caixa.className = 'campo-x';
+    inp.parentNode.insertBefore(caixa, inp);
+    caixa.appendChild(inp);
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'x-limpar'; b.tabIndex = -1; b.textContent = '×';
+    b.setAttribute('aria-label', 'Apagar');
+    b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    b.addEventListener('click', function (e) {
+      e.stopPropagation(); e.preventDefault();
+      inp.value = '';
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.focus();
+    });
+    caixa.appendChild(b);
+  }
+  function decorarCampos() { document.querySelectorAll('input').forEach(decorarCampo); }
+  new MutationObserver(decorarCampos).observe(document.body, { childList: true, subtree: true });
+  decorarCampos();
 
   function numero(txt) {
     var s = String(txt || '').replace(/[R$\s]/g, '');
@@ -811,7 +861,7 @@
     $('fTitulo').textContent = '…';
     $('fLista').innerHTML = '<div class="vazio">Carregando…</div>';
     chamar('appFixas', PIN, deslocFixas).then(function (r) {
-      FIXAS = r;
+      FIXAS = r; LINHAS = {};
       $('fTitulo').textContent = r.titulo;
       if (r.erro) {
         $('fLista').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>';
@@ -821,27 +871,52 @@
       }
       var ext = r.extras || [];
       var extReal = ext.reduce(function (s, x) { return s + x.real; }, 0);
-      EXTRAS = ext.map(function (x) { return { r: x.r, nome: x.nome, dia: x.venc, valor: x.real, ano: r.ano, mes: r.mes, aba: r.titulo }; });
+      var extProg = ext.reduce(function (s, x) { return s + (x.programado ? x.valorProg : 0); }, 0);
       $('extLista').innerHTML = ext.length
         ? ext.map(function (x, i) {
-            return deslizavel('<div class="tot lanc" onclick="editarExtra(' + i + ')"><span>' + esc(x.nome) +
-              (x.venc ? '<span class="dica" style="display:block;margin:2px 0 0">dia ' + esc(x.venc) + '</span>' : '') +
-              '</span><span>' + moeda(x.real) + '</span></div>', 'extra', i);
+            var id = 'x' + i;
+            LINHAS[id] = { tipo: 'extra', it: x };
+            var dia = parseInt(x.venc, 10);
+            var etq = x.programado ? '<span class="etq prog">Programado p/ ' + esc(x.programado.slice(0, 5)) + '</span>'
+              : '<span class="etq pago">✓ Pago' + (x.pagoEm ? ' em ' + esc(x.pagoEm.slice(0, 5)) : '') + '</span>';
+            var bloco = '<div class="dtv"><div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
+            var html = '<div class="fixa' + (x.programado ? '' : ' paga') + '"><div class="linhaf" onclick="tocarLinha(\'' + id + '\')">' + bloco +
+              '<div class="corpo"><div class="topo"><div class="nomef">' + esc(x.nome) + '</div><div class="rval">' + moeda(x.programado ? x.valorProg : x.real) + '</div></div>' +
+              etq + '</div></div>' + painelLinha(id, 'extra', true) + '</div>';
+            var g = { Lc: { rot: 'Excluir', sub: 'toque para confirmar', cls: 'perigo', cmd: "gestoLinha('" + id + "','excluir',this)" } };
+            if (x.programado) g.Rc = { rot: 'Pagar ' + moeda(x.valorProg), sub: 'hoje · toque para confirmar', cls: 'pag', cmd: "gestoLinha('" + id + "','pagar',this)" };
+            return deslizavelG(html, g);
           }).join('') +
-          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(extReal) + '</b></span></div>'
+          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b>' +
+          (extProg ? '<span class="dica" style="display:block;margin:2px 0 0">programado ' + moeda(extProg) + '</span>' : '') +
+          '</span><span><b>' + moeda(extReal) + '</b></span></div>'
         : '<div class="vazio">Nenhuma despesa extra neste mês.</div>';
       var rec = r.receitas || [];
       var recReal = rec.reduce(function (s, x) { return s + x.real; }, 0);
       var recPrev = rec.reduce(function (s, x) { return s + x.prev; }, 0);
-      RECEITAS = rec.map(function (x) { return { r: x.r, nome: x.nome, dia: x.venc, valor: x.real, prev: x.prev, ano: r.ano, mes: r.mes, aba: r.titulo, secao: 'receita' }; });
+      var recOk = rec.reduce(function (s, x) { return s + (x.recebido ? x.real : 0); }, 0);
       $('recLista').innerHTML = rec.length
         ? rec.map(function (x, i) {
-            return deslizavel('<div class="tot lanc" onclick="editarReceita(' + i + ')"><span>' + esc(x.nome) +
-              (x.venc ? '<span class="dica" style="display:block;margin:2px 0 0">dia ' + esc(x.venc) + '</span>' : '') + '</span><span>' + moeda(x.real) +
-              '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(x.prev) + '</span></span></div>',
-              'receita', i, x.prev ? 'Zerar recebido' : 'Excluir');
+            var id = 'r' + i;
+            LINHAS[id] = { tipo: 'receita', it: x };
+            var dia = parseInt(x.venc, 10), dd = dataDoDia(x.venc);
+            var naoConf = !x.recebido && !x.programado && dd && dd < HOJE;
+            var etq = x.recebido ? '<span class="etq pago">✓ Recebido em ' + esc(x.recebidoEm.slice(0, 5)) + '</span>'
+              : x.programado ? '<span class="etq prog">Esperada p/ ' + esc(x.programado.slice(0, 5)) + '</span>'
+              : naoConf ? '<span class="etq venc">Não confirmada</span>' : '<span class="etq aprog">A receber</span>';
+            var bloco = '<div class="dtv' + (naoConf ? ' atraso' : '') + '"><div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') +
+              '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
+            var html = '<div class="fixa' + (x.recebido ? ' paga' : '') + '"><div class="linhaf" onclick="tocarLinha(\'' + id + '\')">' + bloco +
+              '<div class="corpo"><div class="topo"><div class="nomef">' + esc(x.nome) + '</div><div class="rval">' + moeda(x.real) + '</div></div>' +
+              etq + '<div class="s">previsto ' + moeda(x.prev) + '</div>' +
+              (x.recebido || x.programado ? difValor(x.real, x.prev, true) : '') + '</div></div>' +
+              painelLinha(id, 'receita', true) + '</div>';
+            var g = { Lc: { rot: 'Excluir', sub: x.recebido ? 'desfaz o recebido' : 'tira do mês', cls: 'perigo', cmd: "gestoLinha('" + id + "','excluir',this)" } };
+            if (!x.recebido) g.Rc = { rot: 'Recebido ' + moeda(x.real || x.prev), sub: 'hoje · toque para confirmar', cls: 'pag', cmd: "gestoLinha('" + id + "','pagar',this)" };
+            return deslizavelG(html, g);
           }).join('') +
-          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b></span><span><b>' + moeda(recReal) + '</b>' +
+          '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Total</b>' +
+          '<span class="dica" style="display:block;margin:2px 0 0">recebido ' + moeda(recOk) + '</span></span><span><b>' + moeda(recReal) + '</b>' +
           '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(recPrev) + '</span></span></div>'
         : '<div class="vazio">Nenhuma receita neste mês.</div>';
       $('fDica').classList.toggle('oculto', !dicaGestos());
@@ -856,26 +931,18 @@
         var dia = parseInt(it.venc, 10);
         var bloco = '<div class="dtv' + (!it.pago && it.secao !== 'auto' && !it.programado && estaVencida(it, deslocFixas) ? ' atraso' : '') + '">' +
           '<div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') + '</div><div class="m">' + MESES_CURTOS[FIXAS.mes] + '</div></div>';
-        var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf" onclick="tocarFixa(' + i + ')">' + bloco +
+        var id = 'f' + i;
+        LINHAS[id] = { tipo: 'fixa', it: it };
+        var htmlFixa = '<div class="fixa' + (it.pago ? ' paga' : '') + '"><div class="linhaf" onclick="tocarLinha(\'' + id + '\')">' + bloco +
           '<div class="corpo"><div class="topo"><div class="nomef">' + esc(it.nome) + '</div>' +
           '<div class="rval">' + moeda(it.pago ? it.realizado : (it.valorProg || ref)) + '</div></div>' +
           etiqueta(it) + '<div class="s">' + qual + '</div>' + difFixa(it, efetivo) + '</div></div>' +
-          '<div id="fp' + i + '" class="pagar oculto">' +
-            '<div class="linha2"><div id="fvc' + i + '"><input id="fv' + i + '" inputmode="decimal" value="' + moeda(it.pago ? it.realizado : ref).replace('R$ ', '') + '"></div>' +
-            '<div><input id="fd' + i + '" type="date" value="' + HOJE + '"></div></div>' +
-            '<div id="fdica' + i + '" class="dica" style="margin:0 0 8px"></div>' +
-            '<div class="linha2"><div><button class="btn sec" onclick="fecharPagar(' + i + ')">Cancelar</button></div>' +
-            '<div><button class="btn" id="fb' + i + '" onclick="confirmarFixa(' + i + ')">Confirmar</button></div></div></div>' +
-          '</div>';
+          (it.numero ? painelLinha(id, 'fixa', !it.ligada) : '') + '</div>';
         if (!it.numero) return htmlFixa;
-        // Mesma regra do app todo: tocar altera, ← exclui (com confirmação), → paga (com confirmação).
+        // Tocar abre valor, data e os botões; ← exclui e → paga, sempre com toque para confirmar.
         var g = {};
-        if (it.pago) {
-          if (!it.ligada) g.Lc = { rot: 'Desfazer pago', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('despagar'," + i + ",this)" };
-        } else {
-          if (!it.ligada) g.Lc = { rot: 'Excluir do mês', sub: 'toque para confirmar', cls: 'perigo', cmd: "excluirDesl('fixa'," + i + ",this)" };
-          g.Rc = { rot: 'Pagar ' + moeda(it.valorProg || ref), sub: 'hoje · toque para confirmar', cls: 'pag', cmd: 'pagarDesl(' + i + ',this)' };
-        }
+        if (!it.ligada) g.Lc = { rot: 'Excluir', sub: it.pago ? 'desfaz o pagamento' : 'tira do mês', cls: 'perigo', cmd: "gestoLinha('" + id + "','excluir',this)" };
+        if (!it.pago) g.Rc = { rot: 'Pagar ' + moeda(it.valorProg || ref), sub: 'hoje · toque para confirmar', cls: 'pag', cmd: "gestoLinha('" + id + "','pagar',this)" };
         return deslizavelG(htmlFixa, g);
       }).join('');
     }).catch(function (e) { $('fLista').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
@@ -887,10 +954,16 @@
   }
   var MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
   function difFixa(it, efetivo) {
-    if (it.ligada || !efetivo || !it.previsto) return '';
-    var d = Math.round((efetivo - it.previsto) * 100) / 100;
+    if (it.ligada) return '';
+    return difValor(efetivo, it.previsto, false);
+  }
+  // Diferença em relação ao previsto. Em receita, acima é bom (verde); em despesa, acima é ruim (vermelho).
+  function difValor(efetivo, previsto, receita) {
+    if (!efetivo || !previsto) return '';
+    var d = Math.round((efetivo - previsto) * 100) / 100;
     if (Math.abs(d) < 0.01) return '<div class="dif igual">igual ao previsto</div>';
-    return '<div class="dif ' + (d > 0 ? 'acima' : 'abaixo') + '">' + (d > 0 ? '▲ ' : '▼ ') + moeda(Math.abs(d)) +
+    var ruim = receita ? d < 0 : d > 0;
+    return '<div class="dif ' + (ruim ? 'acima' : 'abaixo') + '">' + (d > 0 ? '▲ ' : '▼ ') + moeda(Math.abs(d)) +
       (d > 0 ? ' acima' : ' abaixo') + '</div>';
   }
   function etiqueta(it) {
@@ -900,88 +973,106 @@
     if (estaVencida(it, deslocFixas)) return '<span class="etq venc">Vencida · a programar</span>';
     return '<span class="etq aprog">A programar</span>';
   }
-  var MODO_FIXA = {};
-  function fecharPagar(i) {
-    var p = $('fp' + i);
-    if (p) p.classList.add('oculto');
-    ['pb', 'pp'].forEach(function (k) { var b = $(k + i); if (b) b.textContent = b.getAttribute('data-rotulo'); });
+  /* ---------- Despesas programadas e receitas: o toque abre valor, data e 4 botões ---------- */
+  var LINHAS = {};   // id ('f3', 'r1') -> { tipo: 'fixa' | 'receita', it }
+  function isoBr(br) { var m = String(br || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; }
+  function dataDoDia(venc) {
+    var dia = parseInt(venc, 10);
+    return dia ? FIXAS.ano + '-' + ('0' + (FIXAS.mes + 1)).slice(-2) + '-' + ('0' + dia).slice(-2) : '';
   }
-  function abrirPagar(i, modo) {
-    var aberto = !$('fp' + i).classList.contains('oculto') && MODO_FIXA[i] === modo;
-    FIXAS.itens.forEach(function (x, j) { fecharPagar(j); });
+  // tipo: 'fixa' | 'receita' | 'extra'. Receita: Recebido, Excluir, Cancelar. As outras: Pagar, Programar, Excluir, Cancelar.
+  function painelLinha(id, tipo, podeExcluir) {
+    var b = function (cls, acao, rot) {
+      return '<button class="btn ' + cls + '" data-rot="' + rot + '" onclick="acaoLinha(\'' + id + '\',\'' + acao + '\',this)">' + rot + '</button>';
+    };
+    var rec = tipo === 'receita';
+    var nBot = (rec ? 1 : 2) + (podeExcluir ? 1 : 0) + 1;
+    return '<div id="pn' + id + '" class="pagar oculto">' +
+      (tipo === 'extra' ? '<div style="margin-bottom:8px"><input id="pn_n' + id + '" aria-label="Descrição"></div>' : '') +
+      '<div class="linha2"><div><input id="pv' + id + '" inputmode="numeric" data-moeda="1" aria-label="Valor"></div>' +
+      '<div><input id="pd' + id + '" type="date" aria-label="Data"></div></div>' +
+      '<div class="bot4' + (nBot === 3 ? ' tres' : '') + '">' + b('', 'pagar', rec ? 'Recebido' : 'Pagar') + (rec ? '' : b('prog', 'programar', 'Programar')) +
+      (podeExcluir ? b('perigo', 'excluir', 'Excluir') : '') +
+      '<button class="btn sec" onclick="fecharPainel(\'' + id + '\')">Cancelar</button></div></div>';
+  }
+  function fecharPainel(id) { var p = $('pn' + id); if (p) p.classList.add('oculto'); }
+  function valoresPadrao(id) {
+    var L = LINHAS[id], it = L.it;
+    if (L.tipo === 'fixa') {
+      var dv = dataDoDia(it.venc);
+      return { valor: it.pago ? it.realizado : (it.valorProg || (it.ligada ? it.realizado : it.previsto)),
+        data: it.pago ? (isoBr(it.pagoEm) || HOJE) : (isoBr(it.programado) || (dv && dv > HOJE ? dv : HOJE)) };
+    }
+    if (L.tipo === 'extra') {
+      return { valor: it.programado ? it.valorProg : it.real,
+        data: isoBr(it.programado) || isoBr(it.pagoEm) || dataDoDia(it.venc) || HOJE };
+    }
+    var dr = dataDoDia(it.venc);
+    return { valor: it.real || it.prev,
+      data: it.recebido ? (isoBr(it.recebidoEm) || HOJE) : (isoBr(it.programado) || (dr && dr > HOJE ? dr : HOJE)) };
+  }
+  function tocarLinha(id) {
+    var p = $('pn' + id); if (!p) return;
+    var aberto = !p.classList.contains('oculto');
+    Object.keys(LINHAS).forEach(fecharPainel);
     if (aberto) return;
-    var it = FIXAS.itens[i];
-    MODO_FIXA[i] = modo;
-    $('fp' + i).classList.remove('oculto');
-    $('fdica' + i).textContent = '';
-    if (modo === 'editar') {
-      var iso = function (br) { var m = String(br || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? m[3] + '-' + m[2] + '-' + m[1] : ''; };
-      var vv = dataVenc(it), dv = iso(vv ? vv + '/' + FIXAS.ano : '');
-      $('fv' + i).value = moeda(it.pago ? it.realizado : (it.valorProg || (it.ligada ? it.realizado : it.previsto))).replace('R$ ', '');
-      $('fd' + i).value = it.pago ? (iso(it.pagoEm) || HOJE) : (iso(it.programado) || (dv && dv > HOJE ? dv : HOJE));
-      $('fdica' + i).textContent = it.pago ? 'Altere o valor ou a data do pagamento. Data futura volta a ser programada.'
-        : 'Data de hoje ou passada: marca como paga. Data futura: fica programada.';
+    var v = valoresPadrao(id);
+    $('pv' + id).value = moeda(v.valor).replace('R$ ', '');
+    $('pd' + id).value = v.data;
+    if ($('pn_n' + id)) $('pn_n' + id).value = LINHAS[id].it.nome;
+    p.querySelectorAll('button[data-rot]').forEach(function (b) { b.disabled = false; b.dataset.confirma = ''; b.textContent = b.dataset.rot; });
+    p.classList.remove('oculto');
+  }
+  // Pelo gesto: o próprio botão revelado já é a confirmação; usa o valor previsto/programado e a data de hoje.
+  function gestoLinha(id, acao, botao) {
+    botao.dataset.confirma = '1';
+    acaoLinha(id, acao, botao, true);
+  }
+  function acaoLinha(id, acao, botao, direto) {
+    var L = LINHAS[id]; if (!L) return;
+    var it = L.it, rec = L.tipo === 'receita', ext = L.tipo === 'extra';
+    var v = direto ? { valor: valoresPadrao(id).valor, data: HOJE } : { valor: numero($('pv' + id).value), data: $('pd' + id).value };
+    if (acao === 'excluir' && !botao.dataset.confirma) {
+      botao.dataset.confirma = '1';
+      botao.textContent = ext ? 'Excluir mesmo?' : (rec ? it.recebido : it.pago) ? 'Desfazer ' + (rec ? 'recebido' : 'pago') + '?' : 'Tirar do mês?';
       return;
     }
-    if (modo === 'programar') {
-      var v = dataVenc(it), base = it.programado || (v ? v + '/' + FIXAS.ano : '');
-      var m = base.match(/(\d{2})\/(\d{2})\/(\d{4})/);
-      $('fd' + i).value = m ? m[3] + '-' + m[2] + '-' + m[1] : HOJE;
-      $('fv' + i).value = moeda(it.valorProg || (it.ligada ? it.realizado : it.previsto)).replace('R$ ', '');
-      $('fv' + i).focus();
-    } else {
-      $('fd' + i).value = HOJE;
+    if (acao !== 'excluir') {
+      if (!(v.valor > 0)) return mostrar('erro', 'Informe o valor.');
+      if (!v.data) return mostrar('erro', 'Informe a data.');
+      if (acao === 'pagar' && v.data > HOJE) return mostrar('erro', 'Data no futuro: use Programar.');
+      if (acao === 'programar' && v.data <= HOJE) {
+        return mostrar('erro', 'Para programar, escolha uma data futura. Se já ' + (rec ? 'caiu, use Recebido.' : 'pagou, use Pagar.'));
+      }
     }
-    var bt = $(modo === 'programar' ? 'pp' + i : 'pb' + i); if (bt) bt.textContent = 'Fechar';
-    if (modo === 'pagar') $('fv' + i).focus();
-  }
-  function tocarFixa(i) {
-    var it = FIXAS.itens[i]; if (!it || !it.numero) return;
-    abrirPagar(i, 'editar');
-  }
-  // Pagar pelo gesto: confirma com o toque no botão, com o valor programado (ou previsto) e a data de hoje.
-  function pagarDesl(i, botao) {
-    var it = FIXAS.itens[i]; if (!it || !it.numero) return;
-    var valor = it.valorProg || (it.ligada ? it.realizado : it.previsto);
-    if (!(valor > 0)) { fecharDesl(); return mostrar('erro', 'Sem valor para pagar. Toque na linha e informe o valor.'); }
+    var fn, d, renomeia = false;
+    if (ext) {
+      var novoNome = $('pn_n' + id) && !direto ? $('pn_n' + id).value.trim() : it.nome;
+      if (!novoNome) return mostrar('erro', 'Informe a descrição.');
+      renomeia = novoNome !== it.nome;
+      d = { ano: FIXAS.ano, mes: FIXAS.mes, r: it.r, nome: it.nome, novoNome: novoNome, valor: v.valor, data: v.data, secao: 'extra' };
+      fn = acao === 'pagar' ? 'appReceberReceita' : acao === 'programar' ? 'appProgramarReceita' : 'appEditarExtra';
+      if (acao === 'excluir') d = { ano: FIXAS.ano, mes: FIXAS.mes, r: it.r, nome: it.nome, excluir: true };
+    } else if (rec) {
+      d = { ano: FIXAS.ano, mes: FIXAS.mes, r: it.r, nome: it.nome, valor: v.valor, data: v.data };
+      fn = acao === 'pagar' ? 'appReceberReceita' : acao === 'programar' ? 'appProgramarReceita' : 'appExcluirReceita';
+    } else {
+      if (!it.numero) return mostrar('erro', 'Essa despesa ainda não tem número. Me avise para eu numerar.');
+      d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, valor: v.valor, data: v.data };
+      // Pagar e Programar usam a mesma chamada: com data futura, o servidor programa (e desfaz o pago, se for o caso).
+      fn = acao === 'excluir' ? (it.pago ? 'appDesmarcarFixa' : 'appSemCobrancaFixa') : 'appPagarFixa';
+    }
+    var comDesfazer = ext ? (acao !== 'excluir' && !renomeia) : (acao !== 'excluir' || (rec && it.recebido));
     botao.disabled = true; botao.textContent = '…';
-    chamar('appPagarFixa', PIN, { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, valor: valor, data: HOJE }).then(function (r) {
+    chamar(fn, PIN, d).then(function (r) {
       ABERTO = null;
-      mostrar('ok', 'Lançado: ' + esc(r.texto) + (r.avisos && r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''), true);
-      carregarFixas();
-    }).catch(function (e) { mostrar('erro', esc(e.message)); fecharDesl(); botao.disabled = false; });
-  }
-  function confirmarFixa(i) {
-    if (MODO_FIXA[i] === 'programar') return programarFixa(i);
-    pagarFixa(i);
-  }
-  function programarFixa(i) {
-    var it = FIXAS.itens[i];
-    var d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, data: $('fd' + i).value, valor: numero($('fv' + i).value) };
-    if (!it.numero) return mostrar('erro', 'Essa despesa ainda não tem número. Me avise para eu numerar.');
-    if (!d.data) return mostrar('erro', 'Informe a data programada.');
-    if (!(d.valor > 0)) return mostrar('erro', 'Informe o valor programado.');
-    $('fb' + i).disabled = true; $('fb' + i).textContent = 'Salvando…';
-    chamar('appProgramarFixa', PIN, d).then(function (r) {
-      mostrar('ok', esc(r.texto), true);
+      mostrar('ok', esc(r.texto) + (r.avisos && r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''), comDesfazer);
       carregarFixas();
     }).catch(function (e) {
       mostrar('erro', esc(e.message));
-      $('fb' + i).disabled = false; $('fb' + i).textContent = 'Confirmar';
-    });
-  }
-  function pagarFixa(i) {
-    var it = FIXAS.itens[i];
-    var d = { ano: FIXAS.ano, mes: FIXAS.mes, numero: it.numero, valor: numero($('fv' + i).value), data: $('fd' + i).value };
-    if (!it.numero) return mostrar('erro', 'Essa despesa ainda não tem número. Me avise para eu numerar.');
-    if (!(d.valor > 0)) return mostrar('erro', 'Informe o valor.');
-    $('fb' + i).disabled = true; $('fb' + i).textContent = 'Lançando…';
-    chamar('appPagarFixa', PIN, d).then(function (r) {
-      mostrar('ok', 'Lançado: ' + esc(r.texto) + (r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''), true);
-      carregarFixas();
-    }).catch(function (e) {
-      mostrar('erro', esc(e.message));
-      $('fb' + i).disabled = false; $('fb' + i).textContent = 'Confirmar';
+      botao.disabled = false; botao.dataset.confirma = '';
+      botao.textContent = botao.dataset.rot || 'Tente de novo';
+      fecharDesl();
     });
   }
 

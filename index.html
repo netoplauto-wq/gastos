@@ -327,6 +327,9 @@
 
     <!-- Cartão -->
     <section id="aba-cartao" class="oculto">
+      <button class="btn sec" style="margin:0 0 12px" onclick="$('fatArq').click()">Conferir com a fatura do Itaú</button>
+      <input id="fatArq" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="oculto" onchange="abrirFaturaItau(this)">
+      <div id="confRes"></div>
       <div class="mesnav">
         <button onclick="mudarFatura(-1)">‹</button>
         <h2 id="fatTitulo">…</h2>
@@ -1635,5 +1638,6 @@
 
   iniciar();
 </script>
+<script src="itau.js"></script>
 </body>
 </html>

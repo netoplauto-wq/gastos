@@ -165,6 +165,28 @@
   .rbx div { flex: 1; background: rgba(255,255,255,.045); border-radius: 8px; padding: 7px 10px; font-size: 11px; color: var(--sub); }
   .rbx b { display: block; font-size: 15px; font-weight: 600; color: var(--txt); margin-top: 2px; font-variant-numeric: tabular-nums; }
   .rbx b.neg { color: var(--vermelho); }
+  .sct { margin: 16px 0 4px; font-size: 14px; font-weight: 600; padding-top: 12px; border-top: 1px solid var(--linha); }
+  .sln { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; padding: 7px 0; border-bottom: 1px solid var(--linha); font-variant-numeric: tabular-nums; }
+  .sln > span:first-child { color: var(--sub); }
+  .sln .sub { display: block; font-size: 11px; color: var(--sub); }
+  .sln.tot { font-weight: 600; border-bottom: 0; }
+  .sln.tot > span:first-child { color: var(--txt); }
+  .sln .neg, .tms .neg { color: var(--vermelho); }
+  .abbt { background: none; border: 1px solid var(--borda); color: var(--azul); border-radius: 6px; font-size: 11px; padding: 1px 7px; margin-left: 4px; }
+  .abed { margin-top: 10px; }
+  .abed label { font-size: 12px; color: var(--sub); }
+  .abl { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+  .abl input#abValor { flex: 1; }
+  .abl .btn { flex: 1; }
+  .abneg { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .alneg { background: var(--vermelho-claro); color: var(--vermelho); border-radius: 8px; padding: 8px 10px; font-size: 12px; margin: 8px 0 4px; line-height: 1.45; }
+  .alok { background: var(--verde-claro); color: var(--verde); border-radius: 8px; padding: 8px 10px; font-size: 12px; margin: 8px 0 4px; line-height: 1.45; }
+  .tms th:nth-child(1) { width: 16%; } .tms th:nth-child(2) { width: auto; text-align: left; }
+  .tms th:nth-child(3), .tms th:nth-child(4) { width: 25%; }
+  .tms td:nth-child(2) { text-align: left; color: var(--txt); font-size: 12px; }
+  .tms td:nth-child(4) { font-size: 13px; color: var(--txt); }
+  .tms tr.hj td { color: var(--sub); }
+  .tms tr.lo td { background: var(--vermelho-claro); }
   .rbig { font-size: 17px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums; }
   .fixa .topo .nomef { flex: 1; min-width: 0; }
   .fixa .topo .rval { font-size: 16px; }
@@ -1256,10 +1278,12 @@
         caixas(['Já caiu', rcHoje], ['Falta receber', rcFalta, rcFalta > 0.009 ? 'neg' : '']));
       // Despesas extras: só o total (sem previsto)
       var exPago = 0, exProg = 0;
-      (r.listaExtras || []).forEach(function (x) {
+      // Com a abertura informada, o saldo trazido do mês anterior (linha calculada da planilha) já está nela.
+      var extrasC = (r.listaExtras || []).filter(function (x) { return !(r.abertura && x.calc); });
+      extrasC.forEach(function (x) {
         if (x.real > 0) exPago += x.real; else if (x.programado && x.valorProg > 0) exProg += x.valorProg;
       });
-      var exN = (r.listaExtras || []).filter(function (x) { return x.real > 0 || (x.programado && x.valorProg > 0); }).length;
+      var exN = extrasC.filter(function (x) { return x.real > 0 || (x.programado && x.valorProg > 0); }).length;
       var exTot = r2(exPago + exProg);
       // Visão geral do mês
       var hoje = { rec: rcHoje, fix: fxPago, ext: exPago };
@@ -1277,9 +1301,84 @@
         '<tr><td>(−) Despesas extras</td><td class="ctr">–</td><td>' + num(exTot) + '</td><td>' + num(exPago) + falta(exProg, 'falta') + '</td></tr>' +
         '</tbody><tfoot><tr><td>(=) Saldo final</td><td class="ctr">–</td><td>' + v(sfProj) + '</td><td>' + v(sfHoje) + '</td></tr></tfoot></table>' +
         '<div class="dica" style="margin-top:8px">Previsto: o que você planejou. Projeção: como o mês deve fechar, com o que já foi pago, o programado e o restante pelo previsto. Até hoje: só o que já entrou ou saiu da conta.</div>';
+      // Saldo da conta: abertura + resultado. E o menor saldo do mês, dia a dia.
+      RESUMO_R = r;
+      var ultDiaAnt = new Date(r.ano, r.mes, 0);
+      var rotAb = 'saldo em ' + ('0' + ultDiaAnt.getDate()).slice(-2) + '/' + ('0' + (ultDiaAnt.getMonth() + 1)).slice(-2);
+      var mesPassado = !r.mesAtual && (r.ano * 12 + r.mes) < (new Date().getFullYear() * 12 + new Date().getMonth());
+      var lnS = function (rot, val, cls) {
+        return '<div class="sln' + (cls ? ' ' + cls : '') + '"><span>' + rot + '</span><span>' + v(val) + '</span></div>';
+      };
+      var editorAb = '<div id="abEd" class="abed oculto"><label for="abValor">Saldo da conta casa (' + rotAb + ')</label>' +
+        '<div class="abl"><input id="abValor" inputmode="numeric" data-moeda="1" placeholder="0,00" autocomplete="off">' +
+        '<label class="abneg"><input type="checkbox" id="abNeg"> negativo</label></div>' +
+        '<div class="abl"><button class="btn" onclick="salvarAbertura()">Salvar</button>' +
+        (r.abertura && r.abertura.informada ? '<button class="btn sec" onclick="salvarAbertura(true)">Apagar</button>' : '') +
+        '<button class="btn sec" onclick="$(\'abEd\').classList.add(\'oculto\')">Cancelar</button></div><div id="abMsg" class="dica"></div></div>';
+      var saldoConta;
+      if (!r.abertura) {
+        saldoConta = '<div class="dica" style="margin-top:4px">Informe o saldo da conta casa no fim do mês anterior para ver quanto deveria haver no banco hoje.</div>' +
+          '<button class="btn sec" style="margin-top:8px" onclick="abrirAbertura()">Informar saldo</button>' + editorAb;
+      } else {
+        var ab = r.abertura.valor;
+        saldoConta = '<div class="sln"><span>Abertura do mês (' + rotAb + ')' +
+            (r.abertura.informada ? '' : '<span class="sub">calculada a partir de ' + esc(r.abertura.base) + '</span>') +
+            ' <button class="abbt" onclick="abrirAbertura()">editar</button></span><span>' + v(ab) + '</span></div>' +
+          lnS(mesPassado ? '(+) Resultado do mês' : '(+) Resultado até hoje', sfHoje) +
+          lnS(mesPassado ? '(=) Saldo no fim do mês' : r.mesAtual ? '(=) Esperado no banco hoje' : '(=) Saldo no início do mês', r2(ab + sfHoje), 'tot') +
+          (mesPassado ? '' : lnS('Projeção para o fim do mês', r2(ab + sfProj))) +
+          (r.mesAtual ? '<div class="dica" style="margin-top:6px">Se o banco mostrar outro valor, a diferença é algo que não foi marcado no app.</div>' : '') + editorAb;
+      }
+      var menor = '';
+      if (r.abertura && !mesPassado) {
+        var dIni = r.mesAtual ? new Date().getDate() : 1;
+        var diaDe = function (br, venc) {
+          var m = String(br || '').match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+          if (m) return (Number(m[2]) - 1 === r.mes && Number(m[3]) === r.ano) ? Number(m[1]) : 0;
+          return parseInt(venc, 10) || 0;
+        };
+        var ev = [];
+        (r.aPagar || []).forEach(function (x) {
+          var d = diaDe(x.programado, x.venc);
+          ev.push({ dia: !d || d < dIni ? dIni : d, nome: x.nome, val: -(x.proj != null ? x.proj : (x.valorProg || x.previsto)) });
+        });
+        extrasC.forEach(function (x) {
+          if (x.real > 0 || !(x.programado && x.valorProg > 0)) return;
+          var d = diaDe(x.programado, '');
+          ev.push({ dia: !d || d < dIni ? dIni : d, nome: x.nome, val: -x.valorProg });
+        });
+        (r.listaReceitas || []).forEach(function (x) {
+          var parc = x.recebido && x.prev - x.real > 0.009;
+          if (x.recebido && !parc) return;
+          var val = parc ? r2(x.prev - x.real) : x.real;
+          if (!(val > 0.009)) return;
+          var d = parc ? 0 : diaDe(x.programado, x.venc);
+          ev.push({ dia: !d || d < dIni ? 99 : d, nome: x.nome + (parc ? ' (restante)' : ''), val: val });
+        });
+        ev.sort(function (a, b) { return a.dia - b.dia || a.val - b.val; });
+        var saldoIni = r2(r.abertura.valor + sfHoje), run = saldoIni, minV = saldoIni, minI = -1, negDia = 0;
+        ev.forEach(function (e, i) {
+          run = r2(run + e.val); e.saldo = run;
+          if (run < minV - 0.009) { minV = run; minI = i; }
+          if (run < -0.009 && !negDia) negDia = e.dia;
+        });
+        var ddmm = function (d) { return d === 99 ? 'sem data' : ('0' + d).slice(-2) + '/' + ('0' + (r.mes + 1)).slice(-2); };
+        var aviso = minV < -0.009
+          ? '<div class="alneg">A conta fica negativa a partir de ' + ddmm(negDia) + '. Menor saldo: <b>' + num(minV) + ' em ' + ddmm(ev[minI].dia) + '</b>.</div>'
+          : '<div class="alok">A conta não fica negativa no mês. Menor saldo: <b>' + num(minV) + (minI >= 0 ? ' em ' + ddmm(ev[minI].dia) : ' hoje') + '</b>.</div>';
+        menor = '<div class="card"><h3>Menor saldo do mês</h3>' + aviso +
+          '<table class="tfix tms"><thead><tr><th>Dia</th><th></th><th>Valor</th><th>Saldo</th></tr></thead><tbody>' +
+          '<tr class="hj"><td>' + (r.mesAtual ? ddmm(dIni) : '01/' + ('0' + (r.mes + 1)).slice(-2)) + '</td><td>' + (r.mesAtual ? 'Hoje' : 'Início do mês') + '</td><td></td><td>' + v(saldoIni) + '</td></tr>' +
+          ev.map(function (e, i) {
+            return '<tr' + (i === minI && minV < -0.009 ? ' class="lo"' : '') + '><td>' + ddmm(e.dia) + '</td><td>' + esc(e.nome) + '</td><td' + (e.val > 0 ? ' class="abaixo"' : '') + '>' +
+              (e.val > 0 ? '+' : '−') + num(Math.abs(e.val)) + '</td><td>' + v(e.saldo) + '</td></tr>';
+          }).join('') + '</tbody></table>' +
+          '<div class="dica" style="margin-top:8px">Despesas pelo vencimento ou pela data programada; vencida e não paga entra hoje. Receita sem data, atrasada ou com restante a receber entra no fim do mês, por cautela.</div></div>';
+      }
       var pctPagas = r.fixasTotal ? Math.round(100 * r.fixasPagas / r.fixasTotal) : 0;
       $('rConteudo').innerHTML =
-        '<div class="card"><h3>' + esc(r.titulo.split('/')[0]) + ' · visão geral</h3>' + visao + '</div>' +
+        '<div class="card"><h3>' + esc(r.titulo.split('/')[0]) + ' · visão geral</h3>' + visao +
+          '<h4 class="sct">Saldo da conta</h4>' + saldoConta + '</div>' + menor +
         '<div class="card"><h3>Despesas programadas</h3>' +
           '<div class="dica" style="margin-top:2px">' + r.fixasPagas + ' de ' + r.fixasTotal + ' pagas</div>' +
           '<div class="barra" style="margin:10px 0 4px"><div style="width:' + pctPagas + '%"></div></div>' +
@@ -1292,6 +1391,25 @@
           '<div class="dica" style="margin-top:2px">' + recOk + ' de ' + recLinhas.length + ' recebidas</div>' +
           receitasHtml + '</div>';
     }).catch(function (e) { $('rConteudo').innerHTML = '<div class="aviso erro">' + esc(e.message) + '</div>'; });
+  }
+  var RESUMO_R = null;
+  function abrirAbertura() {
+    var ed = $('abEd'); if (!ed) return;
+    ed.classList.remove('oculto');
+    var a = RESUMO_R && RESUMO_R.abertura;
+    if (a) { $('abValor').value = moeda(Math.abs(a.valor)).replace('R$ ', ''); $('abNeg').checked = a.valor < 0; }
+    $('abValor').focus();
+  }
+  function salvarAbertura(limpar) {
+    var r = RESUMO_R; if (!r) return;
+    var txt = String($('abValor').value || '').replace(/\./g, '').replace(',', '.');
+    var val = Number(txt);
+    if (!limpar && (!txt || !isFinite(val))) { $('abMsg').textContent = 'Informe o saldo.'; return; }
+    if ($('abNeg').checked) val = -val;
+    $('abMsg').textContent = 'Salvando…';
+    chamar('appDefinirAbertura', PIN, { ano: r.ano, mes: r.mes, valor: val, limpar: !!limpar })
+      .then(function () { carregarResumoConta(); })
+      .catch(function (e) { $('abMsg').textContent = e.message; });
   }
   /* ---------- Despesas extras: lista, edição e exclusão ---------- */
   var EXTRAS = [], EXTRA = null, RECEITAS = [];

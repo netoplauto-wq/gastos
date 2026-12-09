@@ -179,7 +179,15 @@
   .abl { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
   .abl input#abValor { flex: 1; }
   .abl .btn { flex: 1; }
-  .abneg { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .sgb { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--borda); background: transparent; color: var(--sub); font-size: 15px; }
+  .sgb.on { background: var(--verde-claro); color: var(--verde); border-color: var(--verde); font-weight: 600; }
+  .sgb.on.neg { background: var(--vermelho-claro); color: var(--vermelho); border-color: var(--vermelho); }
+  .absn { color: var(--vermelho); font-size: 20px; font-weight: 600; }
+  .absn:empty { display: none; }
+  .abl .campo-x { flex: 1; }
+  .bxs { display: inline-block; padding: 4px 7px; border-radius: 8px; font-size: 15px; font-weight: 700; }
+  .bxs.p { background: var(--verde-claro); color: var(--verde); border: 1px solid #2f6b47; }
+  .bxs.n { background: var(--vermelho-claro); color: var(--vermelho); border: 1px solid #7a3a40; }
   .alneg { background: var(--vermelho-claro); color: var(--vermelho); border-radius: 8px; padding: 8px 10px; font-size: 12px; margin: 8px 0 4px; line-height: 1.45; }
   .alok { background: var(--verde-claro); color: var(--verde); border-radius: 8px; padding: 8px 10px; font-size: 12px; margin: 8px 0 4px; line-height: 1.45; }
   .tms th:nth-child(1) { width: 16%; } .tms th:nth-child(2) { width: auto; text-align: left; }
@@ -1300,7 +1308,7 @@
           (Math.abs(dvp) > 0.009 ? '<span class="sub ' + (dvp < 0 ? 'neg' : 'pos') + '">' + (dvp > 0 ? '+' : '−') + num(Math.abs(dvp)) + ' vs previsto</span>' : '') +
           '</td><td>' + v(spHoje) + '</td></tr>' +
         '<tr><td>(−) Despesas extras</td><td class="ctr">–</td><td>' + num(exTot) + '</td><td>' + num(exPago) + falta(exProg, 'falta') + '</td></tr>' +
-        '</tbody><tfoot><tr><td>(=) Saldo final</td><td class="ctr">–</td><td>' + v(sfProj) + '</td><td>' + v(sfHoje) + '</td></tr></tfoot></table>' +
+        '</tbody><tfoot><tr><td>(=) Saldo final</td><td class="ctr">–</td><td><span class="bxs ' + (sfProj < -0.009 ? 'n' : 'p') + '">' + num(sfProj) + '</span></td><td>' + v(sfHoje) + '</td></tr></tfoot></table>' +
         '<div class="dica" style="margin-top:8px">Previsto: o que você planejou. Projeção: como o mês deve fechar, com o que já foi pago, o programado e o restante pelo previsto. Até hoje: só o que já entrou ou saiu da conta.</div>';
       // Saldo da conta: abertura + resultado. E o menor saldo do mês, dia a dia.
       RESUMO_R = r;
@@ -1311,8 +1319,9 @@
         return '<div class="sln' + (cls ? ' ' + cls : '') + '"><span>' + rot + '</span><span>' + v(val) + '</span></div>';
       };
       var editorAb = '<div id="abEd" class="abed oculto"><label for="abValor">Saldo da conta casa (' + rotAb + ')</label>' +
-        '<div class="abl"><input id="abValor" inputmode="numeric" data-moeda="1" placeholder="0,00" autocomplete="off">' +
-        '<label class="abneg"><input type="checkbox" id="abNeg"> negativo</label></div>' +
+        '<div class="abl"><button type="button" id="abPos" class="sgb" onclick="sinalAbertura(false)">Positivo</button>' +
+        '<button type="button" id="abNeg" class="sgb" onclick="sinalAbertura(true)">Negativo</button></div>' +
+        '<div class="abl"><span id="abSinal" class="absn"></span><input id="abValor" inputmode="numeric" data-moeda="1" placeholder="0,00" autocomplete="off"></div>' +
         '<div class="abl"><button class="btn" onclick="salvarAbertura()">Salvar</button>' +
         (r.abertura && r.abertura.informada ? '<button class="btn sec" onclick="salvarAbertura(true)">Apagar</button>' : '') +
         '<button class="btn sec" onclick="$(\'abEd\').classList.add(\'oculto\')">Cancelar</button></div><div id="abMsg" class="dica"></div></div>';
@@ -1398,15 +1407,24 @@
     var ed = $('abEd'); if (!ed) return;
     ed.classList.remove('oculto');
     var a = RESUMO_R && RESUMO_R.abertura;
-    if (a) { $('abValor').value = moeda(Math.abs(a.valor)).replace('R$ ', ''); $('abNeg').checked = a.valor < 0; }
+    if (a) $('abValor').value = moeda(Math.abs(a.valor)).replace('R$ ', '');
+    sinalAbertura(!!(a && a.valor < 0));
     $('abValor').focus();
+  }
+  var AB_NEG = false;
+  function sinalAbertura(neg) {
+    AB_NEG = !!neg;
+    $('abPos').classList.toggle('on', !AB_NEG);
+    $('abNeg').classList.toggle('on', AB_NEG);
+    $('abNeg').classList.toggle('neg', AB_NEG);
+    $('abSinal').textContent = AB_NEG ? '−' : '';
   }
   function salvarAbertura(limpar) {
     var r = RESUMO_R; if (!r) return;
     var txt = String($('abValor').value || '').replace(/\./g, '').replace(',', '.');
     var val = Number(txt);
     if (!limpar && (!txt || !isFinite(val))) { $('abMsg').textContent = 'Informe o saldo.'; return; }
-    if ($('abNeg').checked) val = -val;
+    if (AB_NEG) val = -val;
     $('abMsg').textContent = 'Salvando…';
     chamar('appDefinirAbertura', PIN, { ano: r.ano, mes: r.mes, valor: val, limpar: !!limpar })
       .then(function () { carregarResumoConta(); })

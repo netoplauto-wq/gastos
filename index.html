@@ -160,6 +160,7 @@
   .tvg td:nth-child(4) { font-size: 13px; color: var(--txt); }
   .tvg tr.sb td { font-weight: 600; background: rgba(255,255,255,.035); }
   .tvg tr.sb td:first-child { padding-left: 6px; }
+  .tvg td.ctr { text-align: center; color: var(--sub); font-weight: 400; }
   .rbx { display: flex; gap: 8px; margin-top: 10px; }
   .rbx div { flex: 1; background: rgba(255,255,255,.045); border-radius: 8px; padding: 7px 10px; font-size: 11px; color: var(--sub); }
   .rbx b { display: block; font-size: 15px; font-weight: 600; color: var(--txt); margin-top: 2px; font-variant-numeric: tabular-nums; }
@@ -1273,8 +1274,8 @@
         '<tr class="sb"><td>(=) Saldo do planejado</td><td>' + v(spPrev) + '</td><td>' + v(spProj) +
           (Math.abs(dvp) > 0.009 ? '<span class="sub ' + (dvp < 0 ? 'neg' : 'pos') + '">' + (dvp > 0 ? '+' : '−') + num(Math.abs(dvp)) + ' vs previsto</span>' : '') +
           '</td><td>' + v(spHoje) + '</td></tr>' +
-        '<tr><td>(−) Despesas extras</td><td></td><td>' + num(exTot) + '</td><td>' + num(exPago) + falta(exProg, 'falta') + '</td></tr>' +
-        '</tbody><tfoot><tr><td>(=) Saldo final</td><td></td><td>' + v(sfProj) + '</td><td>' + v(sfHoje) + '</td></tr></tfoot></table>' +
+        '<tr><td>(−) Despesas extras</td><td class="ctr">–</td><td>' + num(exTot) + '</td><td>' + num(exPago) + falta(exProg, 'falta') + '</td></tr>' +
+        '</tbody><tfoot><tr><td>(=) Saldo final</td><td class="ctr">–</td><td>' + v(sfProj) + '</td><td>' + v(sfHoje) + '</td></tr></tfoot></table>' +
         '<div class="dica" style="margin-top:8px">Previsto: o que você planejou. Projeção: como o mês deve fechar, com o que já foi pago, o programado e o restante pelo previsto. Até hoje: só o que já entrou ou saiu da conta.</div>';
       var pctPagas = r.fixasTotal ? Math.round(100 * r.fixasPagas / r.fixasTotal) : 0;
       $('rConteudo').innerHTML =

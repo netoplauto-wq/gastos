@@ -152,6 +152,19 @@
   .desc b { font-weight: 600; color: var(--txt); white-space: nowrap; }
   .tfix tfoot td { border-bottom: 0; font-weight: 700; padding-top: 11px; }
   .tfix tfoot td:nth-child(2) { color: var(--txt); }
+  .tfix td.pj { color: var(--sub); font-style: italic; }
+  .tfix .neg { color: var(--vermelho); }
+  .tfix .sub.pos { color: var(--verde); }
+  .tfix .tagf { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 6px; margin-top: 3px; background: var(--etq-aprog-bg); color: var(--etq-aprog); white-space: nowrap; }
+  .tvg th:nth-child(n+2) { width: 24%; }
+  .tvg td:nth-child(4) { font-size: 13px; color: var(--txt); }
+  .tvg tr.sb td { font-weight: 600; background: rgba(255,255,255,.035); }
+  .tvg tr.sb td:first-child { padding-left: 6px; }
+  .rbx { display: flex; gap: 8px; margin-top: 10px; }
+  .rbx div { flex: 1; background: rgba(255,255,255,.045); border-radius: 8px; padding: 7px 10px; font-size: 11px; color: var(--sub); }
+  .rbx b { display: block; font-size: 15px; font-weight: 600; color: var(--txt); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .rbx b.neg { color: var(--vermelho); }
+  .rbig { font-size: 24px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums; }
   .fixa .topo .nomef { flex: 1; min-width: 0; }
   .fixa .topo .rval { font-size: 16px; }
   .dtv { flex: none; width: 54px; text-align: center; border-radius: 10px; padding: 6px 0; background: var(--bg); border: 1px solid var(--borda); }
@@ -924,7 +937,7 @@
             var naoConf = !x.recebido && !x.programado && dd && dd < HOJE;
             var parcial = x.recebido && x.prev - x.real > 0.009;
             var etq = parcial ? '<span class="etq venc">Parcial · falta ' + moeda(x.prev - x.real) + '</span>'
-              : x.recebido ? '<span class="etq pago">✓ Recebido em ' + esc(x.recebidoEm.slice(0, 5)) + '</span>'
+              : x.recebido ? '<span class="etq pago">✓ Recebido' + (x.recebidoEm ? ' em ' + esc(x.recebidoEm.slice(0, 5)) : '') + '</span>'
               : x.programado ? '<span class="etq prog">Esperada p/ ' + esc(x.programado.slice(0, 5)) + '</span>'
               : naoConf ? '<span class="etq venc">Não confirmada</span>' : '<span class="etq aprog">A receber</span>';
             var bloco = '<div class="dtv' + (naoConf ? ' atraso' : '') + '"><div class="d">' + (dia ? ('0' + dia).slice(-2) : '–') +
@@ -1184,55 +1197,96 @@
           '<div class="barra"><div class="' + cls + '" style="width:' + Math.min(100, Math.round(p * 100)) + '%"></div></div></div>';
       }).join('');
       // Tabelas: nome, previsto, valor (gasto ou recebido) e diferença.
-      // Despesa: gasto = valor pago; se ainda não pago, o valor programado (o que você ajustou) ou o previsto.
-      // Receita: valor = o realizado da planilha (projeção até você marcar como recebido).
+      // Despesa: gasto = valor pago; se ainda não pago, a projeção (programado, fatura ou previsto), em itálico.
+      // Receita: recebido = só o que já caiu; o que não caiu fica "–" e conta no "falta receber".
       var num = function (v) { return moeda(v).replace('R$ ', ''); };
+      var r2 = function (v) { return Math.round((v || 0) * 100) / 100; };
       var porDia = function (a, b) { return (parseInt(a.venc, 10) || 99) - (parseInt(b.venc, 10) || 99); };
-      var tabela = function (linhas, rotValor, receita, vazio, legenda) {
+      var caixas = function (a, b) {
+        return '<div class="rbx"><div>' + a[0] + '<b' + (a[2] ? ' class="' + a[2] + '"' : '') + '>' + num(a[1]) + '</b></div>' +
+          '<div>' + b[0] + '<b' + (b[2] ? ' class="' + b[2] + '"' : '') + '>' + num(b[1]) + '</b></div></div>';
+      };
+      var tabela = function (linhas, rotValor, receita, vazio, legenda, rodape) {
         if (!linhas.length) return '<div class="vazio" style="padding:8px 0">' + vazio + '</div>';
         var cor = function (d) { return Math.abs(d) < 0.01 ? '' : ((receita ? d < 0 : d > 0) ? 'acima' : 'abaixo'); };
         var dif = function (d) { return Math.abs(d) < 0.01 ? '–' : (d > 0 ? '+' : '−') + num(Math.abs(d)); };
         var tP = 0, tV = 0;
         var corpo = linhas.map(function (x) {
           tP += x.prev || 0; tV += x.valor || 0;
-          var d = Math.round(((x.valor || 0) - (x.prev || 0)) * 100) / 100;
+          var d = x.semDif ? 0 : r2((x.valor || 0) - (x.prev || 0));
           return '<tr' + (x.ok ? ' class="pg"' : '') + '><td>' + esc(x.nome) + (x.sub ? '<span class="sub">' + esc(x.sub) + '</span>' : '') +
-            '</td><td>' + num(x.prev) + '</td><td>' + num(x.valor) +
+            (x.tag ? '<span class="tagf">' + esc(x.tag) + '</span>' : '') +
+            '</td><td>' + num(x.prev) + '</td><td' + (x.pj ? ' class="pj"' : '') + '>' + (x.vazio ? '–' : num(x.valor)) +
             '</td><td class="' + cor(d) + '">' + dif(d) + '</td></tr>';
         }).join('');
-        var dT = Math.round((tV - tP) * 100) / 100;
+        var dT = r2(tV - tP);
         return '<table class="tfix"><thead><tr><th>' + (receita ? 'Receita' : 'Despesa') + '</th><th>Previsto</th><th>' + rotValor + '</th><th>Dif.</th></tr></thead><tbody>' +
           corpo + '</tbody><tfoot><tr><td>Total</td><td>' + num(tP) + '</td><td>' + num(tV) + '</td><td class="' + cor(dT) + '">' + dif(dT) + '</td></tr></tfoot></table>' +
-          '<div class="dica" style="margin-top:8px">' + legenda + '</div>';
+          (rodape || '') + '<div class="dica" style="margin-top:8px">' + legenda + '</div>';
       };
+      // Despesas programadas
       var linhasT = (r.aPagar || []).map(function (x) {
-        return { nome: x.nome, venc: x.venc, prev: x.orcado != null ? x.orcado : x.previsto, valor: x.valorProg || x.previsto, ok: false };
+        var proj = x.proj != null ? x.proj : (x.valorProg || x.previsto);
+        var tag = x.ligada && !x.valorProg ? (x.faturaFechada ? 'fatura fechada · ' : 'fatura aberta · ') + num(x.fatura || 0) : '';
+        return { nome: x.nome, venc: x.venc, prev: x.orcado != null ? x.orcado : x.previsto, valor: proj, ok: false, pj: true,
+          sub: x.programado ? 'programado ' + x.programado.slice(0, 5) : '', tag: tag };
       }).concat((r.pagas || []).map(function (x) {
         return { nome: x.nome, venc: x.venc, prev: x.orcado != null ? x.orcado : x.valor, valor: x.valor, ok: true };
       })).sort(porDia);
+      var fxPrev = 0, fxProj = 0, fxPago = 0;
+      linhasT.forEach(function (x) { fxPrev += x.prev || 0; fxProj += x.valor || 0; if (x.ok) fxPago += x.valor || 0; });
       var fixas = tabela(linhasT, 'Gasto', false, 'Nenhuma despesa programada neste mês.',
-        '✓ já pago. Sem marca: ainda não pago, com o valor programado ou o previsto. Diferença acima do previsto em vermelho, abaixo em verde.');
+        '✓ já pago. Em itálico: ainda não pago, com o valor programado ou o previsto. Fatura aberta: conta o maior valor entre o previsto e a fatura atual; fechada, vale a fatura. Acima do previsto em vermelho, abaixo em verde.',
+        caixas(['Pago até agora', fxPago], ['Ainda a pagar', r2(fxProj - fxPago)]));
+      // Receitas
+      var rcPrev = 0, rcProj = 0, rcHoje = 0;
       var recLinhas = (r.listaReceitas || []).map(function (x) {
         var parc = x.recebido && x.prev - x.real > 0.009;
-        return { nome: x.nome, venc: x.venc, prev: x.prev, valor: x.real, ok: x.recebido && !parc,
-          sub: (parc ? 'parcial · falta ' + num(x.prev - x.real) : '') +
-            (x.bruto ? (parc ? ' · ' : '') + 'bruto ' + num(x.bruto) + ' − ' + (x.descontoNome || 'desconto') + ' ' + num(x.desconto) : '') };
+        rcPrev += x.prev || 0; rcProj += parc ? x.prev : (x.real || 0); if (x.recebido) rcHoje += x.real || 0;
+        return { nome: x.nome, venc: x.venc, prev: x.prev, valor: x.recebido ? x.real : 0, vazio: !x.recebido, ok: x.recebido && !parc,
+          sub: (parc ? 'parcial' : !x.recebido ? (x.programado ? 'esperada ' + x.programado.slice(0, 5) : 'a receber') : '') +
+            (x.bruto ? ' · bruto ' + num(x.bruto) + ' − ' + (x.descontoNome || 'desconto') + ' ' + num(x.desconto) : '') };
       }).sort(porDia);
+      recLinhas.forEach(function (x) { if (x.sub && x.sub.indexOf(' · ') === 0) x.sub = x.sub.slice(3); });
       var recOk = (r.listaReceitas || []).filter(function (x) { return x.recebido; }).length;
+      var rcFalta = r2(rcProj - rcHoje);
       var receitasHtml = tabela(recLinhas, 'Recebido', true, 'Nenhuma receita neste mês.',
-        '✓ já recebida. "Parcial": caiu só uma parte, e a diferença é o que ainda falta receber. Sem marca: ainda não confirmada. Abaixo do previsto fica em vermelho.');
+        '✓ já recebida. "Parcial": caiu só uma parte. "–": ainda não caiu. A diferença mostra quanto falta em relação ao previsto.',
+        caixas(['Já caiu', rcHoje], ['Falta receber', rcFalta, rcFalta > 0.009 ? 'neg' : '']));
+      // Despesas extras: só o total (sem previsto)
+      var exPago = 0, exProg = 0;
+      (r.listaExtras || []).forEach(function (x) {
+        if (x.real > 0) exPago += x.real; else if (x.programado && x.valorProg > 0) exProg += x.valorProg;
+      });
+      var exN = (r.listaExtras || []).filter(function (x) { return x.real > 0 || (x.programado && x.valorProg > 0); }).length;
+      var exTot = r2(exPago + exProg);
+      // Visão geral do mês
+      var hoje = { rec: rcHoje, fix: fxPago, ext: exPago };
+      var spPrev = r2(rcPrev - fxPrev), spProj = r2(rcProj - fxProj), spHoje = r2(hoje.rec - hoje.fix);
+      var sfProj = r2(spProj - exTot), sfHoje = r2(spHoje - exPago);
+      var v = function (x) { return '<span' + (x < -0.009 ? ' class="neg"' : '') + '>' + num(x) + '</span>'; };
+      var falta = function (x, rot) { return x > 0.009 ? '<span class="sub">' + rot + ' ' + num(x) + '</span>' : ''; };
+      var dvp = r2(spProj - spPrev);
+      var visao = '<table class="tfix tvg"><thead><tr><th></th><th>Previsto</th><th>Projeção</th><th>Até hoje</th></tr></thead><tbody>' +
+        '<tr><td>Receitas</td><td>' + num(rcPrev) + '</td><td>' + num(rcProj) + '</td><td>' + num(rcHoje) + falta(rcFalta, 'falta') + '</td></tr>' +
+        '<tr><td>(−) Despesas programadas</td><td>' + num(fxPrev) + '</td><td>' + num(fxProj) + '</td><td>' + num(fxPago) + falta(r2(fxProj - fxPago), 'falta') + '</td></tr>' +
+        '<tr class="sb"><td>(=) Saldo do planejado</td><td>' + v(spPrev) + '</td><td>' + v(spProj) +
+          (Math.abs(dvp) > 0.009 ? '<span class="sub ' + (dvp < 0 ? 'neg' : 'pos') + '">' + (dvp > 0 ? '+' : '−') + num(Math.abs(dvp)) + ' vs previsto</span>' : '') +
+          '</td><td>' + v(spHoje) + '</td></tr>' +
+        '<tr><td>(−) Despesas extras</td><td>–</td><td>' + num(exTot) + '</td><td>' + num(exPago) + falta(exProg, 'falta') + '</td></tr>' +
+        '</tbody><tfoot><tr><td>(=) Saldo final</td><td>–</td><td>' + v(sfProj) + '</td><td>' + v(sfHoje) + '</td></tr></tfoot></table>' +
+        '<div class="dica" style="margin-top:8px">Previsto: o que você planejou. Projeção: como o mês deve fechar, com o que já foi pago, o programado e o restante pelo previsto. Até hoje: só o que já entrou ou saiu da conta.</div>';
       var pctPagas = r.fixasTotal ? Math.round(100 * r.fixasPagas / r.fixasTotal) : 0;
       $('rConteudo').innerHTML =
-        '<div class="card">' +
-          linhaTot('Receitas', r.receitas) + linhaTot('Despesas', r.despesas) +
-          (saldo ? '<div class="tot" style="border-top:1px solid var(--linha);margin-top:4px;padding-top:10px"><span><b>Saldo</b><span class="dica" style="display:block;margin:2px 0 0">receitas − despesas</span></span><span' + saldoCor + '><b>' + moeda(saldo.real) + '</b>' +
-            '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(saldo.prev) + '</span></span></div>' : '') +
-          '<div class="dica">Valores da aba "Orçam." do mês. Nas despesas programadas, a planilha já traz o previsto como realizado até você lançar o valor pago.</div>' +
-        '</div>' +
+        '<div class="card"><h3>' + esc(r.titulo.split('/')[0]) + ' · visão geral</h3>' + visao + '</div>' +
         '<div class="card"><h3>Despesas programadas</h3>' +
-          '<div class="dica" style="margin-top:2px">' + r.fixasPagas + ' de ' + r.fixasTotal + ' pagas' + (r.aPagar.length ? ' · faltam ' + moeda(r.aPagarTotal) : '') + '</div>' +
+          '<div class="dica" style="margin-top:2px">' + r.fixasPagas + ' de ' + r.fixasTotal + ' pagas</div>' +
           '<div class="barra" style="margin:10px 0 4px"><div style="width:' + pctPagas + '%"></div></div>' +
           fixas + '</div>' +
+        '<div class="card"><h3>Despesas extras</h3>' +
+          '<div class="dica" style="margin-top:2px">' + exN + (exN === 1 ? ' lançamento' : ' lançamentos') + ' no mês</div>' +
+          '<div class="rbig">' + moeda(exTot) + '</div>' +
+          caixas(['Pago', exPago], ['Programado', exProg]) + '</div>' +
         '<div class="card"><h3>Receitas</h3>' +
           '<div class="dica" style="margin-top:2px">' + recOk + ' de ' + recLinhas.length + ' recebidas</div>' +
           receitasHtml + '</div>';

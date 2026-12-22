@@ -949,7 +949,17 @@
         $('extLista').innerHTML = '';
         return;
       }
-      var ext = r.extras || [];
+      // Despesas extras em ordem cronológica: data do pagamento, senão a programada, senão o dia da planilha. Sem data vai para o fim.
+      var chaveData = function (x) {
+        var t = x.pagoEm || x.programado || '';
+        var m = String(t).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (m) return Number(m[3] + m[2] + m[1]);
+        var d = parseInt(x.venc, 10);
+        return d ? (FIXAS.ano * 100 + FIXAS.mes + 1) * 100 + d : 99999999;
+      };
+      var ext = (r.extras || []).map(function (x, i) { return { x: x, i: i, k: chaveData(x) }; })
+        .sort(function (a, b) { return a.k - b.k || a.i - b.i; })
+        .map(function (o) { return o.x; });
       var extReal = ext.reduce(function (s, x) { return s + x.real; }, 0);
       var extProg = ext.reduce(function (s, x) { return s + (x.programado ? x.valorProg : 0); }, 0);
       $('extLista').innerHTML = ext.length

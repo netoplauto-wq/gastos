@@ -124,7 +124,10 @@ function mostrarExtrato() {
   r.props.forEach(function (p) {
     if (p.sel == null) {
       p.sel = p.acao === 'f' ? 'f:' + p.alvo : p.acao === 'r' ? 'r:' + p.alvo : p.acao === 'rend' ? 'rend' : p.acao;
-      p.on = p.acao !== 'j' && p.acao !== 'i';
+      // Item que o app não reconheceu (extra nova ou receita avulsa sem histórico) vem desmarcado: você decide.
+      // Compra no débito é exceção: é gasto novo da casa e já vem marcada.
+      var novo = (p.acao === 'x' || p.acao === 'a') && !p.motivo && !/compra/i.test(p.tipo || '');
+      p.on = p.acao !== 'j' && p.acao !== 'i' && !novo;
     }
   });
   var grupos = [
@@ -136,7 +139,7 @@ function mostrarExtrato() {
     ['Fora do mês', function (p) { return p.acao === 'o'; }]
   ];
   var h = '<div class="card"><h3>Extrato da conta · ' + esc(e.periodo || '') + '</h3>' +
-    '<div class="dica">' + e.lancs.length + ' lançamentos lidos' + (e.futuros.length ? ' · ' + e.futuros.length + ' futuros' : '') + '. Toque para desmarcar; troque a ação na lista.</div>';
+    '<div class="dica">' + e.lancs.length + ' lançamentos lidos' + (e.futuros.length ? ' · ' + e.futuros.length + ' futuros ignorados' : '') + '. O que já está na planilha não entra de novo. Itens novos que o app não conhece vêm desmarcados.</div>';
   if (r.saldoAtual != null) h += '<div class="tot"><span>Saldo no banco</span><span>' + moeda(r.saldoAtual) + '</span></div>';
   if (r.abertura) {
     var difAb = !r.abertura.atual || Math.abs(r.abertura.atual.valor - r.abertura.valor) > 0.009;

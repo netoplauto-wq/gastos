@@ -506,6 +506,12 @@
   var API = 'https://script.google.com/macros/s/AKfycbxkaA3mXALB26I4m1ApMgUJAzIoqINKIJ8dlxPrlxYbw5sZB0N0Zk5Ouz7Ec6BIq559/exec';
   function chamar(fn) {
     var args = Array.prototype.slice.call(arguments, 1);
+    if (LEITURAS.indexOf(fn) < 0) {
+      return chamarRede(fn, args).then(function (r) { limparCache(); return r; }, function (e) { limparCache(); throw e; });
+    }
+    return chamarRede(fn, args);
+  }
+  function chamarRede(fn, args) {
     if (window.google && google.script && google.script.run) {
       return new Promise(function (ok, erro) {
         var r = google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
@@ -527,6 +533,42 @@
       }, function (e) {
         throw new Error(e && e.message && /Senha|planilha|Ação|Informe|Escolha|não/i.test(e.message) ? e.message : 'Sem conexão com a planilha. Tente de novo.');
       });
+  }
+
+  /* ---------- Cache das telas: troca de aba sem esperar ----------
+     Cada tela guarda no celular a última resposta. Ao abrir a aba, mostra na hora o que está guardado
+     e confere com a planilha por trás; só redesenha se algo mudou. Qualquer lançamento, pagamento,
+     edição ou exclusão apaga o guardado, para nunca mostrar dado velho depois de uma mudança feita aqui. */
+  var LEITURAS = ['appEntrar', 'appSugerir', 'appResumo', 'appResumoConta', 'appFatura', 'appFixas', 'appPendentes',
+    'appHistorico', 'appBuscar', 'appExtratoConferir'];
+  var CACHE_MEM = {};
+  function chaveCache(fn, args) { return 'cache:' + fn + ':' + JSON.stringify(args || []); }
+  function lerCache(fn, args) { var k = chaveCache(fn, args); return CACHE_MEM[k] || ler(k); }
+  function temCache(fn, args) { return !!lerCache(fn, args); }
+  function limparCache() {
+    CACHE_MEM = {};
+    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('cache:') === 0) localStorage.removeItem(k); }); } catch (e) { }
+  }
+  // Mostra o guardado (se houver) e depois a resposta nova, se for diferente. args: sem o PIN.
+  function rapido(fn, args, render) {
+    var antes = lerCache(fn, args);
+    if (antes) { try { render(JSON.parse(antes), true); } catch (e) { antes = ''; } }
+    return chamar.apply(null, [fn, PIN].concat(args || [])).then(function (r) {
+      var txt = JSON.stringify(r), k = chaveCache(fn, args);
+      CACHE_MEM[k] = txt; guardar(k, txt);
+      if (txt !== antes) render(r, false);
+      return r;
+    }, function (e) { if (!antes) throw e; });
+  }
+  // Ao abrir o app: já busca as telas principais em segundo plano, uma de cada vez.
+  function preaquecer() {
+    var fila = [['appFixas', [0]], ['appFatura', [0]], ['appResumoConta', [0]], ['appResumo', [0]], ['appPendentes', []]];
+    (function prox() {
+      var it = fila.shift(); if (!it) return;
+      chamar.apply(null, [it[0], PIN].concat(it[1])).then(function (r) {
+        var txt = JSON.stringify(r), k = chaveCache(it[0], it[1]); CACHE_MEM[k] = txt; guardar(k, txt);
+      }).catch(function () { }).then(prox);
+    })();
   }
 
   /* ---------- Campos: valor só com números (a vírgula entra sozinha) e X para apagar ---------- */
@@ -621,7 +663,7 @@
     }
     if (!PIN) { $('telaSenha').classList.remove('oculto'); return; }
     chamar('appEntrar', PIN).then(abrirApp).catch(function () {
-      apagar('pinGastos'); PIN = '';
+      apagar('pinGastos'); PIN = ''; limparCache();
       $('telaSenha').classList.remove('oculto');
     });
   }
@@ -702,6 +744,7 @@
     carregarHist();
     oferecerFace();
     atualizarSinal();
+    setTimeout(preaquecer, 400);
   }
 
   /* ---------- Abas ---------- */
@@ -938,9 +981,11 @@
     });
   }
   function carregarFixas() {
-    $('fTitulo').textContent = '…';
-    $('fLista').innerHTML = '<div class="vazio">Carregando…</div>';
-    chamar('appFixas', PIN, deslocFixas).then(function (r) {
+    if (!temCache('appFixas', [deslocFixas])) {
+      $('fTitulo').textContent = '…';
+      $('fLista').innerHTML = '<div class="vazio">Carregando…</div>';
+    }
+    rapido('appFixas', [deslocFixas], function (r) {
       FIXAS = r; LINHAS = {};
       $('fTitulo').textContent = r.titulo;
       if (r.erro) {
@@ -1236,9 +1281,11 @@
       '<span class="dica" style="display:block;text-align:right;margin:0">previsto ' + moeda(p.prev) + '</span></span></div>';
   }
   function carregarResumoConta() {
-    $('rTitulo').textContent = '…';
-    $('rConteudo').innerHTML = '<div class="vazio">Carregando…</div>';
-    chamar('appResumoConta', PIN, deslocConta).then(function (r) {
+    if (!temCache('appResumoConta', [deslocConta])) {
+      $('rTitulo').textContent = '…';
+      $('rConteudo').innerHTML = '<div class="vazio">Carregando…</div>';
+    }
+    rapido('appResumoConta', [deslocConta], function (r) {
       $('rTitulo').textContent = r.titulo;
       if (r.erro) { $('rConteudo').innerHTML = '<div class="card vazio">' + esc(r.erro) + '</div>'; return; }
       var saldo = r.receitas && r.despesas
@@ -1609,9 +1656,11 @@
 
   function carregarResumo() {
     if (tipoResumo === 'conta') return carregarResumoConta();
-    $('rTitulo').textContent = '…';
-    $('rConteudo').innerHTML = '<div class="vazio">Carregando…</div>';
-    chamar('appResumo', PIN, deslocResumo).then(function (r) {
+    if (!temCache('appResumo', [deslocResumo])) {
+      $('rTitulo').textContent = '…';
+      $('rConteudo').innerHTML = '<div class="vazio">Carregando…</div>';
+    }
+    rapido('appResumo', [deslocResumo], function (r) {
       $('rTitulo').textContent = r.titulo;
       if (r.erro) { $('rConteudo').innerHTML = '<div class="card vazio">' + esc(r.erro) + '</div>'; return; }
       var cats = r.categorias.map(function (c) {
@@ -1702,10 +1751,12 @@
   var deslocFatura = 0, FATURA = null;
   function mudarFatura(n) { deslocFatura += n; carregarFatura(); }
   function carregarFatura() {
-    $('fatTitulo').textContent = '…';
-    $('fatTopo').innerHTML = '';
-    $('fatLista').innerHTML = '<div class="vazio">Carregando…</div>';
-    chamar('appFatura', PIN, deslocFatura).then(function (r) {
+    if (!temCache('appFatura', [deslocFatura])) {
+      $('fatTitulo').textContent = '…';
+      $('fatTopo').innerHTML = '';
+      $('fatLista').innerHTML = '<div class="vazio">Carregando…</div>';
+    }
+    rapido('appFatura', [deslocFatura], function (r) {
       FATURA = r;
       $('fatTitulo').textContent = r.titulo;
       if (r.erro) { $('fatLista').innerHTML = '<div class="vazio">' + esc(r.erro) + '</div>'; return; }
@@ -1830,8 +1881,8 @@
     if (document.visibilityState === 'visible' && !$('app').classList.contains('oculto')) atualizarSinal();
   });
   function carregarPendentes() {
-    $('pLista').innerHTML = '<div class="vazio">Carregando…</div>';
-    chamar('appPendentes', PIN).then(function (lista) {
+    if (!temCache('appPendentes', [])) $('pLista').innerHTML = '<div class="vazio">Carregando…</div>';
+    rapido('appPendentes', [], function (lista) {
       sinalPend(lista.length);
       if (!lista.length) { $('pLista').innerHTML = '<div class="card vazio">Nada pendente.</div>'; return; }
       window.__pend = lista;

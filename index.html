@@ -109,6 +109,7 @@
   .fixa .topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 15px; }
   .fixa .s { font-size: 13px; color: var(--sub); margin-top: 3px; }
   .fixa .s.pago { color: var(--verde); }
+  .pend-desc { width: 100%; margin-bottom: 8px; }
   .pend-linha { display: flex; gap: 8px; align-items: center; }
   .pend-linha select { flex: 1; min-width: 0; }
   .pend-parc { display: flex; align-items: center; gap: 4px; color: var(--sub); }
@@ -994,16 +995,16 @@
         $('extLista').innerHTML = '';
         return;
       }
-      // Despesas extras em ordem cronológica: data do pagamento, senão a programada, senão o dia da planilha. Sem data vai para o fim.
+      // Despesas extras da mais recente para a mais antiga: data do pagamento, senão a programada, senão o dia da planilha. Sem data vai para o fim.
       var chaveData = function (x) {
         var t = x.pagoEm || x.programado || '';
         var m = String(t).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
         if (m) return Number(m[3] + m[2] + m[1]);
         var d = parseInt(x.venc, 10);
-        return d ? (FIXAS.ano * 100 + FIXAS.mes + 1) * 100 + d : 99999999;
+        return d ? (FIXAS.ano * 100 + FIXAS.mes + 1) * 100 + d : 0;
       };
       var ext = (r.extras || []).map(function (x, i) { return { x: x, i: i, k: chaveData(x) }; })
-        .sort(function (a, b) { return a.k - b.k || a.i - b.i; })
+        .sort(function (a, b) { return b.k - a.k || b.i - a.i; })
         .map(function (o) { return o.x; });
       var extReal = ext.reduce(function (s, x) { return s + x.real; }, 0);
       var extProg = ext.reduce(function (s, x) { return s + (x.programado ? x.valorProg : 0); }, 0);
@@ -1900,7 +1901,8 @@
         var sel = '<select id="pc' + i + '"><option value="">Categoria…</option>' +
           CATS.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select>';
         var nParc = Math.max(1, p.parcelas || 1);
-        var acoes = '<div class="pend-linha">' + sel +
+        var acoes = '<input id="pd' + i + '" class="pend-desc" type="text" value="' + esc(p.loja) + '" placeholder="Descrição da compra" aria-label="Descrição da compra">' +
+          '<div class="pend-linha">' + sel +
           '<div class="pend-parc"><input id="pn' + i + '" type="number" inputmode="numeric" min="1" max="36" value="' + nParc +
           '" aria-label="Parcelas" oninput="infoParcPend(' + i + ')"><span>x</span></div></div>' +
           '<div id="pi' + i + '" class="dica parc-info">' + textoParcelas(p.valor, nParc) + '</div>' +
@@ -1919,8 +1921,10 @@
     var p = window.__pend[i], cat = $('pc' + i).value;
     if (!cat) return mostrar('erro', 'Escolha a categoria.');
     var n = Math.max(1, Math.min(36, parseInt($('pn' + i).value, 10) || 1));
-    if (n > 1) {
-      return chamar('appLancarCartao', PIN, { valor: p.valor, nome: p.loja, data: p.dataIso || HOJE, parcelas: n, categoria: cat, smsLinha: p.linha })
+    var desc = ($('pd' + i).value || '').trim() || p.loja;
+    // Parcelado ou com descrição própria: lança pelo mesmo caminho do formulário, com o nome digitado.
+    if (n > 1 || desc !== p.loja) {
+      return chamar('appLancarCartao', PIN, { valor: p.valor, nome: desc, data: p.dataIso || HOJE, parcelas: n, categoria: cat, smsLinha: p.linha })
         .then(function (r) {
           mostrar('ok', 'Lançado: ' + esc(r.texto) + (r.avisos.length ? '<br>' + esc(r.avisos.join(' ')) : ''), true);
           carregarPendentes();
